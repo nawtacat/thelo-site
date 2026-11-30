@@ -6177,12 +6177,12 @@ ${langLine}`;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
         if (mobileStrokes.length > 0) {
-            mobileStrokes.forEach(s => s.points.forEach(p => {
+            mobileStrokes.forEach(s => { if (!s.isEraser) s.points.forEach(p => {
                 if (p.x < minX) minX = p.x;
                 if (p.y < minY) minY = p.y;
                 if (p.x > maxX) maxX = p.x;
                 if (p.y > maxY) maxY = p.y;
-            }));
+            }); });
         }
 
         // If no strokes found, reset bounds
@@ -6230,22 +6230,39 @@ ${langLine}`;
             tCtx.drawImage(cachedStaticCanvas, 0, 0, bgCssW, bgCssH);
         }
 
-        // Draw Strokes
-        tCtx.lineCap = 'round';
-        tCtx.lineJoin = 'round';
+        // Draw Strokes. The eraser removes ink, as on screen. (It used to be drawn as
+        // blue ink, so the checker saw thick scribbles over the erased work.) With the
+        // question underneath, the ink goes on its own layer so erasing keeps the question.
+        let inkCanvas = tempCanvas, iCtx = tCtx;
+        if (withBackground && cachedStaticCanvas && mobileStrokes.some(s => s.isEraser)) {
+            inkCanvas = document.createElement('canvas');
+            inkCanvas.width = tempCanvas.width;
+            inkCanvas.height = tempCanvas.height;
+            iCtx = inkCanvas.getContext('2d');
+            iCtx.scale(scale, scale);
+            iCtx.translate(-minX, -minY);
+        }
+        iCtx.lineCap = 'round';
+        iCtx.lineJoin = 'round';
 
         mobileStrokes.forEach(stroke => {
-            tCtx.beginPath();
-            tCtx.strokeStyle = stroke.color;
-            tCtx.lineWidth = 3;
-            if (stroke.points.length > 0) {
-                tCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
-                for (let i = 1; i < stroke.points.length; i++) {
-                    tCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
-                }
+            if (!stroke.points.length) return;
+            iCtx.globalCompositeOperation = stroke.isEraser ? 'destination-out' : 'source-over';
+            iCtx.beginPath();
+            iCtx.strokeStyle = stroke.isEraser ? 'rgba(0,0,0,1)' : stroke.color;
+            iCtx.lineWidth = stroke.isEraser ? 25 : 3;
+            iCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
+            for (let i = 1; i < stroke.points.length; i++) {
+                iCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
             }
-            tCtx.stroke();
+            iCtx.stroke();
         });
+        iCtx.globalCompositeOperation = 'source-over';
+        if (inkCanvas !== tempCanvas) {
+            tCtx.setTransform(1, 0, 0, 1, 0, 0);
+            tCtx.drawImage(inkCanvas, 0, 0);
+            releaseCanvas(inkCanvas);
+        }
 
         const finalCanvas = scaleCanvasToMaxSize(tempCanvas, maxSize || 2048);
         const dataUrl = finalCanvas.toDataURL("image/png");
@@ -6361,7 +6378,7 @@ ${langLine}`;
           }, payload);
           const { status, feedback, detectedAnswer } = result.data;
 
-            logSolutionAttempt(status, feedback, detectedAnswer, expected);
+            logSolutionAttempt(status, feedback, detectedAnswer, expected, 'handwriting', base64ImageData);
 
           // Was showOnCanvasFeedback(feedback, undefined, 'success') -- a third
           // argument to a two-parameter function, so `type` fell back to 'info'
@@ -6512,7 +6529,7 @@ ${langLine}`;
             }, payload);
             const { status, feedback, detectedAnswer } = result.data;
 
-            logSolutionAttempt(status, feedback, detectedAnswer, currentStageData.correctAnswer);
+            logSolutionAttempt(status, feedback, detectedAnswer, currentStageData.correctAnswer, 'handwriting', userInkBase64);
 
             if (status === 'correct') {
                 showOnCanvasFeedback(feedback, 'success');
@@ -7618,28 +7635,86 @@ ${langLine}`;
         }
     };
 
-    // Text only: the board image is no longer saved (there are no tutors to review it,
-    // and firestore.rules now rejects attempts that carry one).
-    async function logSolutionAttempt(status, feedback, detectedAnswer, correctAnswer, kind) {
+    // The answer-check record is text. The picture the checker got goes to its own
+    // collection, answer_boards, under the same id (see saveAnswerBoard).
+    async function logSolutionAttempt(status, feedback, detectedAnswer, correctAnswer, kind, boardImage) {
         const user = auth.currentUser;
         const lessonFileName = new URLSearchParams(window.location.search).get('lessonFile');
         const lessonId = lessonFileName ? lessonFileName.split('/').pop().replace('.json', '') : 'unknown';
+        const stageIndex = currentStageIndex;
+        const ref = db.collection('solution_attempts').doc();
+        const withBoard = !!(boardImage && user);
+        if (withBoard) saveAnswerBoard(ref.id, boardImage, lessonFileName || '', stageIndex);
 
         try {
-            await db.collection('solution_attempts').add({
+            await ref.set({
                 userId: user ? user.uid : 'anonymous',
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
                 lessonId: lessonId,
-                stageIndex: currentStageIndex,
+                stageIndex: stageIndex,
                 status: status, // strictly "correct" or "incorrect"
                 correctAnswer: String(correctAnswer),
                 detectedAnswer: detectedAnswer || '',
                 feedback: feedback || '',
                 kind: kind || 'handwriting',          // or 'choice'
-                lessonFile: lessonFileName || ''      // so the dashboard can show the question
+                lessonFile: lessonFileName || '',     // so the dashboard can show the question
+                hasBoard: withBoard                   // the picture is in answer_boards/<this id>
             });
         } catch (e) {
             console.error("Error logging solution attempt:", e);
+        }
+    }
+
+    // The picture the checker got, for the testing dashboard: staff can look at the
+    // writing itself when the checker's reading seems wrong. Saved alongside the result,
+    // so it never slows a check. Only staff can read it; it is deleted after 60 days
+    // (expireAt, a Firestore TTL policy) or with the account.
+    const BOARD_KEEP_DAYS = 60;
+    const BOARD_MAX_CHARS = 900000;     // a Firestore document holds at most 1 MiB
+
+    function boardPictureForReview(dataUrl) {
+        return new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => {
+                const w0 = img.naturalWidth || 1, h0 = img.naturalHeight || 1;
+                // Small enough already: keep exactly what the checker got.
+                if (dataUrl.length <= BOARD_MAX_CHARS) {
+                    resolve({ image: dataUrl, width: w0, height: h0, sentWidth: w0, sentHeight: h0 });
+                    return;
+                }
+                const c = document.createElement('canvas');
+                let out = null;
+                for (let k = 0, scale = Math.min(1, 1600 / Math.max(w0, h0)); k < 6 && !out; k++, scale *= 0.7) {
+                    c.width = Math.max(1, Math.round(w0 * scale));
+                    c.height = Math.max(1, Math.round(h0 * scale));
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    const png = c.toDataURL('image/png');
+                    if (png.length <= BOARD_MAX_CHARS) out = { image: png, width: c.width, height: c.height, sentWidth: w0, sentHeight: h0 };
+                }
+                releaseCanvas(c);
+                resolve(out);
+            };
+            img.onerror = () => resolve(null);
+            img.src = dataUrl;
+        });
+    }
+
+    async function saveAnswerBoard(attemptId, dataUrl, lessonFileName, stageIndex) {
+        const user = auth.currentUser;
+        if (!user || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png')) return;
+        try {
+            const pic = await boardPictureForReview(dataUrl);
+            if (!pic) return;
+            await db.collection('answer_boards').doc(attemptId).set({
+                userId: user.uid,
+                lessonFile: lessonFileName.slice(0, 300),
+                stage: stageIndex,
+                ...pic,
+                at: firebase.firestore.FieldValue.serverTimestamp(),
+                expireAt: firebase.firestore.Timestamp.fromMillis(Date.now() + BOARD_KEEP_DAYS * 864e5)
+            });
+        } catch (e) {
+            console.warn('Could not save the answer picture:', e && (e.code || e.message));
         }
     }
 

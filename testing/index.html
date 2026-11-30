@@ -12,7 +12,8 @@
 <!--
   Testing dashboard (staff only). What students run into in the apps and on the website:
     - Problems: app_errors, written by diag.js on every app page, and Profile -> Report a problem.
-    - Wrong answers: solution_attempts (each answer check, and multiple-choice picks).
+    - Wrong answers: solution_attempts (each answer check, and multiple-choice picks), and
+      answer_boards: the picture of the writing each check got (same id, kept 60 days).
     - Lessons and Students: analytics_events (lesson and step starts and ends, leaving a
       lesson early, hints, Step by step, app opens with the app version and device).
   The database rules let only staff read these. ?sample=1 shows made-up students instead.
@@ -123,6 +124,20 @@ code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; f
 .gate .wide { width: 100%; margin-top: 12px; padding: 10px 14px; font-weight: 700; }
 .gate .or { text-align: center; margin: 14px 0 0; }
 .loading { padding: 40px; text-align: center; color: var(--muted); }
+.pic { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 1px 8px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.pic:hover { border-color: var(--blue); color: var(--blue); }
+.viewer { position: fixed; inset: 0; z-index: 50; background: rgba(2, 6, 23, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.viewer[hidden] { display: none; }
+.viewer .box { background: var(--card); border-radius: 16px; width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px -20px rgba(0, 0, 0, .5); }
+.viewer .head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.viewer .head h2 { font-size: 15px; margin: 0; }
+.viewer .head .kv { margin: 6px 0 0; }
+.viewer .paper { overflow: auto; flex: 1 1 auto; min-height: 140px; background: #FFFFFF; }
+.viewer .paper.dark { background: #1E293B; }
+.viewer .paper img { display: block; margin: 0 auto; max-width: 100%; height: auto; cursor: zoom-in; }
+.viewer .paper.full img { max-width: none; cursor: zoom-out; }
+.viewer .paper .loading { color: #64748B; }
+.viewer .foot { padding: 8px 14px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 @media (max-width: 640px) {
     header.top { position: static; }
     .feed li { grid-template-columns: 1fr; gap: 2px; }
@@ -167,6 +182,16 @@ code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; f
     </div>
     <div id="loading" class="loading">Loading…</div>
 </main>
+
+<!-- The writing an answer check got (answer_boards). -->
+<div class="viewer" id="viewer" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+        <div class="head"><div><h2 id="vTitle">Writing</h2><div id="vInfo"></div></div><button class="btn" id="vClose" type="button">Close</button></div>
+        <div class="paper" id="vPaper"></div>
+        <div class="foot small muted"><span id="vSize"></span>
+            <span class="seg" id="vBg"><button data-bg="light" class="on" type="button">Light</button><button data-bg="dark" type="button">Dark</button></span></div>
+    </div>
+</div>
 
 <script type="module">
 const FB = '11.6.1';
@@ -457,7 +482,7 @@ function item(kind, x) {
         return {
             t: x.t, uid: x.userId, icon: ok ? '✅' : '❌', wrong: !ok,
             html: `${ok ? 'Right' : 'Wrong'} at ${step(k, x.stageIndex)}: ${what} <span class="q">${x.detectedAnswer ? rich(x.detectedAnswer) : '<i class="muted">nothing</i>'}</span>`
-                + ` <span class="muted">(expected ${rich(x.correctAnswer)})</span>`
+                + ` <span class="muted">(expected ${rich(x.correctAnswer)})</span>` + (x.hasBoard ? ' ' + picBtn(x) : '')
                 + (x.feedback && !ok ? `<div class="muted small">${rich(x.feedback)}</div>` : '')
         };
     }
@@ -638,10 +663,11 @@ function answerDetail(g, st) {
             <td>${s.right === s.n ? '<span class="tag green">right</span>' : s.right ? `<span class="tag amber">${s.right} right, ${s.n - s.right} wrong</span>` : '<span class="tag red">wrong</span>'}</td>
             <td class="small">${rich(s.feedback)}</td></tr>`).join('')}</tbody></table></div></div>`;
 
-    html += `<div class="sub"><h3>Every answer</h3><div class="scroll"><table><thead><tr><th>When</th><th>Student</th><th></th><th>${g.kind === 'choice' ? 'Picked' : 'Read'}</th><th>Feedback</th></tr></thead><tbody>
+    const pics = g.kind !== 'choice' && g.list.some(a => a.hasBoard);
+    html += `<div class="sub"><h3>Every answer</h3><div class="scroll"><table><thead><tr><th>When</th><th>Student</th><th></th><th>${g.kind === 'choice' ? 'Picked' : 'Read'}</th>${pics ? '<th>Writing</th>' : ''}<th>Feedback</th></tr></thead><tbody>
         ${[...g.list].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 80).map(a => `<tr><td class="small">${esc(when(a.t))}</td><td>${esc(studentName(a.userId))}</td>
             <td>${a.status === 'correct' ? '✅' : '❌'}</td><td class="q">${a.detectedAnswer ? rich(a.detectedAnswer) : '<i class="muted">nothing</i>'}</td>
-            <td class="small">${rich(a.feedback || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
+            ${pics ? `<td>${picBtn(a)}</td>` : ''}<td class="small">${rich(a.feedback || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
     return html;
 }
 
@@ -785,6 +811,83 @@ function viewLatest(F) {
     return `<div class="card"><div class="section-head"><h2>Latest</h2><span class="muted small">Everything except right answers and finished steps, newest first.</span></div>${feed(items, true)}</div>`;
 }
 
+// ------------------------------------------------------------------ the writing
+// lesson.html saves the picture each answer check got in answer_boards/<attempt id>,
+// so the checker's reading can be checked by hand. Loaded only when opened.
+const BOARDS = new Map();   // attempt id -> { image, width, height, sentWidth, sentHeight } | null
+const picBtn = a => a && a.hasBoard && a.id ? `<button class="pic" type="button" data-board="${esc(a.id)}" title="The writing the checker got">✍️ Writing</button>` : '';
+
+async function boardFor(id) {
+    if (BOARDS.has(id)) return BOARDS.get(id);
+    let v = null;
+    if (SAMPLE) v = sampleBoard(D.attempts.find(a => a.id === id));
+    else {
+        const snap = await fb.fs.getDoc(fb.fs.doc(fb.db, 'answer_boards', id));
+        v = snap.exists() ? snap.data() : null;
+    }
+    if (v && !/^data:image\/(png|jpeg|webp);base64,/.test(String(v.image || ''))) v = null;
+    BOARDS.set(id, v);
+    return v;
+}
+
+async function showBoard(id) {
+    const a = D && D.attempts.find(x => x.id === id);
+    const k = a ? lessonKey(a.lessonId || a.lessonFile) : '';
+    const st = a ? stageInfo(k, a.stageIndex) : null;
+    $('#vTitle').textContent = a ? `${studentName(a.userId)} · ${when(a.t)}` : 'Writing';
+    $('#vInfo').innerHTML = !a ? '' : `<dl class="kv">
+        <dt>Question</dt><dd>${st ? rich(st.headline) : esc(lessonTitle(k) + ' · step ' + ((a.stageIndex ?? 0) + 1))}</dd>
+        <dt>Checker read</dt><dd><span class="q">${a.detectedAnswer ? rich(a.detectedAnswer) : '<i class="muted">nothing</i>'}</span>
+            ${a.status === 'correct' ? '<span class="tag green">said right</span>' : '<span class="tag red">said wrong</span>'}</dd>
+        <dt>Right answer</dt><dd class="q">${rich(a.correctAnswer ?? '—')}</dd>
+        ${a.feedback ? `<dt>Feedback</dt><dd class="small">${rich(a.feedback)}</dd>` : ''}</dl>`;
+    const paper = $('#vPaper');
+    paper.classList.remove('full');
+    paper.innerHTML = '<div class="loading">Loading the writing…</div>';
+    $('#vSize').textContent = '';
+    $('#viewer').hidden = false;
+    document.body.style.overflow = 'hidden';
+    S.viewing = id;
+    let v = null;
+    try { v = await boardFor(id); }
+    catch (e) {
+        if (S.viewing === id) paper.innerHTML = `<div class="loading">Could not load the picture: ${esc(e.code || e.message)}</div>`;
+        return;
+    }
+    if (S.viewing !== id) return;
+    if (!v) { paper.innerHTML = '<div class="loading">No picture for this answer. Pictures are kept for 60 days.</div>'; return; }
+    const img = new Image();
+    img.alt = "The student's writing, as the checker got it";
+    img.src = v.image;
+    paper.replaceChildren(img);
+    const smaller = v.width && v.sentWidth && v.width < v.sentWidth;
+    $('#vSize').textContent = `The checker got ${v.sentWidth || v.width}×${v.sentHeight || v.height} pixels`
+        + (smaller ? `, kept at ${v.width}×${v.height}` : '') + '. Click the picture for full size.';
+}
+function closeBoard() {
+    S.viewing = null;
+    $('#viewer').hidden = true;
+    document.body.style.overflow = '';
+}
+// Made-up writing for ?sample=1: what the student "wrote", in a handwriting font.
+function sampleBoard(a) {
+    if (!a) return null;
+    const text = String(a.written ?? a.detectedAnswer ?? '').replace(/\/K\s?|\s?K\/|\$/g, '').trim();
+    const c = document.createElement('canvas');
+    const x = c.getContext('2d');
+    const font = '600 56px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
+    x.font = font;
+    const w = Math.ceil(x.measureText(text || '~~~').width) + 120;
+    c.width = Math.min(1024, Math.max(320, w)); c.height = 150;
+    x.font = font;
+    x.fillStyle = x.strokeStyle = '#2563eb';
+    x.lineWidth = 3; x.lineCap = 'round';
+    x.translate(40, 98); x.rotate(-0.03);
+    if (text) x.fillText(text, 0, 0);
+    else { x.beginPath(); x.moveTo(0, -10); x.bezierCurveTo(40, -60, 80, 30, 140, -20); x.stroke(); }
+    return { image: c.toDataURL('image/png'), width: c.width, height: c.height, sentWidth: c.width, sentHeight: c.height };
+}
+
 // ------------------------------------------------------------------ render
 const TABS = [
     ['problems', 'Problems'], ['answers', 'Wrong answers'], ['lessons', 'Lessons'], ['students', 'Students'], ['latest', 'Latest']
@@ -810,6 +913,17 @@ window.__rerender = render;
 
 // ------------------------------------------------------------------ events
 document.addEventListener('click', ev => {
+    const pic = ev.target.closest('[data-board]');
+    if (pic) { showBoard(pic.dataset.board); return; }
+    if (ev.target.closest('#viewer')) {
+        const bg = ev.target.closest('[data-bg]');
+        if (bg) {
+            $('#vPaper').classList.toggle('dark', bg.dataset.bg === 'dark');
+            document.querySelectorAll('#vBg button').forEach(b => b.classList.toggle('on', b === bg));
+        } else if (ev.target.id === 'vClose' || ev.target.id === 'viewer') closeBoard();
+        else if (ev.target.closest('#vPaper img')) $('#vPaper').classList.toggle('full');
+        return;
+    }
     const tab = ev.target.closest('[data-tab]');
     if (tab) { S.tab = tab.dataset.tab; render(); return; }
     const plat = ev.target.closest('#platform [data-p]');
@@ -824,6 +938,7 @@ document.addEventListener('click', ev => {
     const row = ev.target.closest('[data-open]');
     if (row) toggle(row.dataset.open);
 });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#viewer').hidden) closeBoard(); });
 document.addEventListener('input', ev => {
     if (ev.target.id === 'search') { S.search = ev.target.value; render(); }
 });
@@ -986,13 +1101,13 @@ async function sampleData(days) {
                     const wrong = tries < 4 && rnd() < hard;
                     if (mcq) {
                         const choice = wrong ? pick(mcq.choices.filter((_, k) => k !== mcq.correctIndex)) : mcq.choices[mcq.correctIndex];
-                        attempts.push({ userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong ? 'incorrect' : 'correct', kind: 'choice', correctAnswer: mcq.choices[mcq.correctIndex], detectedAnswer: choice, feedback: '', t: at(cur += 15e3) });
+                        attempts.push({ id: 'a' + attempts.length, userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong ? 'incorrect' : 'correct', kind: 'choice', correctAnswer: mcq.choices[mcq.correctIndex], detectedAnswer: choice, feedback: '', t: at(cur += 15e3) });
                     } else {
                         const right = String(st.correctAnswer ?? '');
                         const n = parseFloat(right);
                         const read = !wrong ? right : isFinite(n) ? String(n + pick([-1, 1, 10, -10])) : pick(['?', right.slice(0, -1) || 'x', '']);
                         const checkerSlip = !wrong && rnd() < 0.06;
-                        attempts.push({ userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong || checkerSlip ? 'incorrect' : 'correct', kind: 'handwriting', correctAnswer: right, detectedAnswer: read, feedback: wrong || checkerSlip ? pick(['Check the last step again.', 'Almost: look at the place values.', 'The answer is not complete.']) : 'Correct!', t: at(cur += 25e3) });
+                        attempts.push({ id: 'a' + attempts.length, hasBoard: true, userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong || checkerSlip ? 'incorrect' : 'correct', kind: 'handwriting', correctAnswer: right, detectedAnswer: read, feedback: wrong || checkerSlip ? pick(['Check the last step again.', 'Almost: look at the place values.', 'The answer is not complete.']) : 'Correct!', t: at(cur += 25e3) });
                         if (checkerSlip) continue;
                     }
                     if (wrong && rnd() < 0.3) events.push({ type: 'hint_requested', userId: id, lessonId, stageIndex: i, hintLevel: 1, t: at(cur += 5e3) });
