@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>thelo testing</title>
+<link rel="icon" href="/img/thelofavicon.png" type="image/png">
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<script defer src="/vendor/katex/katex.min.js" onload="window.__rerender && window.__rerender()"></script>
+<!--
+  Testing dashboard (staff only). What students run into in the apps and on the website:
+    - Problems: app_errors, written by diag.js on every app page, and Profile -> Report a problem.
+    - Wrong answers: solution_attempts (each answer check, and multiple-choice picks).
+    - Lessons and Students: analytics_events (lesson and step starts and ends, leaving a
+      lesson early, hints, Step by step, app opens with the app version and device).
+  The database rules let only staff read these. ?sample=1 shows made-up students instead.
+-->
+<style>
+:root {
+    --bg: #F4F6FA; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B; --line: #E2E8F0;
+    --blue: #2563EB; --blue-soft: #DBEAFE; --red: #DC2626; --red-soft: #FEE2E2;
+    --green: #16A34A; --green-soft: #DCFCE7; --amber: #B45309; --amber-soft: #FEF3C7;
+    --row-hover: #F8FAFC; --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px -8px rgba(15,23,42,.12);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #0B1220; --card: #111A2E; --ink: #E2E8F0; --muted: #94A3B8; --line: #1F2A44;
+        --blue: #60A5FA; --blue-soft: #1E3A8A55; --red: #F87171; --red-soft: #7F1D1D55;
+        --green: #4ADE80; --green-soft: #14532D55; --amber: #FBBF24; --amber-soft: #78350F55;
+        --row-hover: #16213A; --shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 500 14px/1.45 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+b, strong { font-weight: 700; }
+
+header.top {
+    position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+}
+.bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; margin-right: auto; }
+.brand span { font-weight: 600; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, .btn {
+    border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 10px; cursor: pointer;
+}
+.btn:hover { border-color: var(--blue); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: none; padding: 6px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+.who { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.who button { border: 0; background: none; color: var(--blue); cursor: pointer; padding: 0; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+.notice { border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.notice.info { background: var(--blue-soft); color: var(--blue); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { padding: 12px 14px; }
+.tile .n { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.tile .l { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tile .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.tile.bad .n { color: var(--red); }
+
+.tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+.tabs button { border: 0; background: none; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.tabs button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.tabs .count { font-weight: 600; font-size: 11px; background: var(--line); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+.tabs .count.bad { background: var(--red-soft); color: var(--red); }
+
+.section-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.section-head h2 { font-size: 15px; margin: 0; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.row { cursor: pointer; }
+tr.row:hover td { background: var(--row-hover); }
+tr.row.open td { background: var(--row-hover); }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.detail > td { background: var(--bg); padding: 12px 14px 16px; }
+.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 520px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 6px; margin-right: 4px; background: var(--line); color: var(--muted); white-space: nowrap; }
+.tag.red { background: var(--red-soft); color: var(--red); }
+.tag.green { background: var(--green-soft); color: var(--green); }
+.tag.blue { background: var(--blue-soft); color: var(--blue); }
+.tag.amber { background: var(--amber-soft); color: var(--amber); }
+.bar-in { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 60px; margin-top: 4px; }
+.bar-in i { display: block; height: 100%; background: var(--red); }
+.empty { padding: 28px 14px; text-align: center; color: var(--muted); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; }
+.kv dt { color: var(--muted); font-weight: 600; }
+.kv dd { margin: 0; }
+.sub { margin-top: 10px; }
+.sub h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 6px; }
+.sub table td, .sub table th { padding: 6px 8px; font-size: 13px; }
+.sub table { background: var(--card); border-radius: 10px; border: 1px solid var(--line); }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: grid; grid-template-columns: 112px 22px 1fr; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); align-items: start; }
+.feed li:last-child { border-bottom: 0; }
+.feed .t { color: var(--muted); font-size: 12px; white-space: nowrap; padding-top: 1px; }
+.feed .i { text-align: center; }
+.feed .who-name { font-weight: 700; }
+.search { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--card); min-width: 200px; }
+code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; }
+.q { font-weight: 600; }
+.gate { max-width: 420px; margin: 40px auto; padding: 22px; }
+.gate h2 { margin: 0 0 6px; }
+.gate form { display: grid; gap: 8px; margin-top: 12px; }
+.gate input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--card); }
+.loading { padding: 40px; text-align: center; color: var(--muted); }
+@media (max-width: 640px) {
+    header.top { position: static; }
+    .feed li { grid-template-columns: 1fr; gap: 2px; }
+    .feed .i { display: none; }
+    .tile .n { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+    <div class="bar">
+        <div class="brand">thelo <span>testing</span></div>
+        <div class="controls">
+            <select id="range" title="How far back">
+                <option value="1">Today</option>
+                <option value="3">3 days</option>
+                <option value="7" selected>7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days</option>
+            </select>
+            <div class="seg" id="platform">
+                <button data-p="all" class="on">All</button>
+                <button data-p="android">Android</button>
+                <button data-p="ios">iPhone</button>
+                <button data-p="web">Website</button>
+            </div>
+            <label class="check"><input type="checkbox" id="hideMe"> Hide my account</label>
+            <button class="btn" id="refresh">Refresh</button>
+            <label class="check" title="Reload every 2 minutes"><input type="checkbox" id="auto"> Auto</label>
+        </div>
+        <div class="who" id="who"></div>
+    </div>
+</header>
+
+<main>
+    <div id="notices"></div>
+    <section id="gate" class="card gate" hidden></section>
+    <div id="app" hidden>
+        <div class="tiles" id="tiles"></div>
+        <nav class="tabs" id="tabs"></nav>
+        <div id="view"></div>
+    </div>
+    <div id="loading" class="loading">Loading…</div>
+</main>
+
+<script type="module">
+const FB = '11.6.1';
+const firebaseConfig = {
+    apiKey: "AIzaSyAbnPpcIt88B0jIAoLUdC71zmQDvR_fdu8",
+    authDomain: "physmathacademy-722b3.firebaseapp.com",
+    projectId: "physmathacademy-722b3",
+    storageBucket: "physmathacademy-722b3.appspot.com",
+    appId: "1:1093640992262:web:35b1bf4d2364bcf745f587"
+};
+const SAMPLE = new URLSearchParams(location.search).has('sample');
+
+// ------------------------------------------------------------------ helpers
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toDate = v => !v ? null : typeof v.toDate === 'function' ? v.toDate() : v instanceof Date ? v : new Date(v);
+const lessonKey = s => String(s || '').split('/').pop().replace(/\.json$/, '');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
+
+function ago(d) {
+    if (!d) return '—';
+    const s = (Date.now() - d.getTime()) / 1000;
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    const days = Math.floor(s / 86400);
+    return days === 1 ? 'yesterday' : days + ' days ago';
+}
+const when = d => d ? d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+function dur(sec) {
+    if (sec == null || !isFinite(sec)) return '—';
+    sec = Math.max(0, Math.round(sec));
+    if (sec < 60) return sec + ' s';
+    const m = Math.floor(sec / 60);
+    if (m < 60) return m + ' min' + (sec % 60 ? ' ' + (sec % 60) + ' s' : '');
+    return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+}
+function device(ua) {
+    ua = String(ua || '');
+    let m;
+    if ((m = ua.match(/Android ([\d.]+); ([^;)]+?)(?: Build\/[^;)]*)?[;)]/))) return `${m[2].trim()} · Android ${m[1]}`;
+    if ((m = ua.match(/(iPhone|iPad)[^)]*OS (\d+)[_.](\d+)/))) return `${m[1]} · iOS ${m[2]}.${m[3]}`;
+    const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : '';
+    const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+        : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    return [os, br].filter(Boolean).join(' · ') || '—';
+}
+function guessPlatform(ua) {
+    ua = String(ua || '');
+    if (/thelo-android/.test(ua) || /; wv\)/.test(ua)) return 'android';
+    if (/thelo-ios/.test(ua) || (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua))) return 'ios';
+    return ua ? 'web' : '';
+}
+const PLATFORM = { android: 'Android app', ios: 'iPhone app', web: 'Website' };
+const platLabel = p => PLATFORM[p] || 'unknown';
+
+// Formulas: lessons mark them /K … K/, the checker's feedback uses $…$.
+function tex(t) {
+    try { if (window.katex) return window.katex.renderToString(t, { throwOnError: false }); } catch (e) { }
+    return '<code>' + esc(t) + '</code>';
+}
+function rich(s) {
+    return String(s ?? '').split(/(\/K\s?[\s\S]*?\s?K\/|\$[^$\n]{1,200}\$)/g).map(p => {
+        const m = p.match(/^\/K\s?([\s\S]*?)\s?K\/$/) || p.match(/^\$([^$\n]+)\$$/);
+        return m ? tex(m[1]) : esc(p);
+    }).join('');
+}
+// What kind of problem a note is.
+const kindTag = k => `<span class="tag ${k === 'resource' ? 'amber' : 'red'}">${esc({ error: 'error', promise: 'error', console: 'logged', resource: 'not loaded', report: 'flagged' }[k] || k)}</span>`;
+// Error messages differ only in numbers, ids and addresses: group them as one problem.
+const signature = m => String(m || '')
+    .replace(/https?:\/\/\S+|file:\/\/\S+|thelo-asset:\/\/\S+/g, '‹url›')
+    .replace(/\b[A-Za-z0-9_-]{20,}\b/g, '‹id›')
+    .replace(/\d+/g, '#').slice(0, 220);
+
+// ------------------------------------------------------------------ state
+const S = {
+    days: 7, platform: 'all', hideMe: false, tab: 'problems', open: new Set(),
+    search: '', problemSort: 'newest', me: null, meEmail: '', notices: []
+};
+let D = null;              // the loaded data
+const LESSONS = new Map(); // lesson key -> { title, stages } | null (could not load) | 'loading'
+
+// ------------------------------------------------------------------ data
+let fb = null;
+async function firebaseParts() {
+    if (fb) return fb;
+    const [{ initializeApp }, auth, fs] = await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${FB}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB}/firebase-firestore.js`)
+    ]);
+    const app = initializeApp(firebaseConfig);
+    fb = { auth, fs, authInst: auth.getAuth(app), db: fs.getFirestore(app) };
+    return fb;
+}
+
+async function loadLive(days) {
+    const { fs, db } = await firebaseParts();
+    const since = fs.Timestamp.fromMillis(Date.now() - days * 864e5);
+    const recent = (name, field, n) => fs.getDocs(fs.query(fs.collection(db, name),
+        fs.where(field, '>=', since), fs.orderBy(field, 'desc'), fs.limit(n)));
+    const [students, events, attempts, errors, reports] = await Promise.allSettled([
+        fs.getDocs(fs.collection(db, 'thelo-students')),
+        recent('analytics_events', 'timestamp', 20000),
+        recent('solution_attempts', 'timestamp', 10000),
+        recent('app_errors', 'at', 5000),
+        recent('feedback', 'createdAt', 500)
+    ]);
+    const denied = r => r.status === 'rejected' && /permission/i.test(String(r.reason && (r.reason.code || r.reason.message)));
+    if (denied(students)) throw Object.assign(new Error('not staff'), { notStaff: true });
+    S.notices = [];
+    const take = (r, label, field) => {
+        if (r.status === 'rejected') {
+            S.notices.push(denied(r)
+                ? `${label} can't be read yet. Publish the database rules (node scripts/publish-rules.js --apply).`
+                : `${label} did not load: ${r.reason && r.reason.message}`);
+            return [];
+        }
+        return r.value.docs.map(d => ({ id: d.id, ...d.data(), t: toDate(d.data()[field]) }));
+    };
+    const out = {
+        students: take(students, 'Students', 'createdAt'),
+        events: take(events, 'Usage events', 'timestamp'),
+        attempts: take(attempts, 'Answer checks', 'timestamp'),
+        errors: take(errors, 'Problem notes (app_errors)', 'at'),
+        reports: take(reports, 'Problem reports', 'createdAt')
+    };
+    const full = [['Usage events', events, 20000], ['Answer checks', attempts, 10000], ['Problem notes', errors, 5000]];
+    for (const [label, r, n] of full) if (r.status === 'fulfilled' && r.value.size >= n) {
+        S.notices.push(`${label}: only the latest ${n} are shown. Pick a shorter time range.`);
+    }
+    return out;
+}
+
+function prepare(raw) {
+    const students = new Map(raw.students.map(s => [s.id, s]));
+    // Each lesson's file address, so its title and questions can be shown.
+    const files = new Map();
+    const noteFile = f => {
+        if (!f || !/\//.test(f)) return;
+        files.set(lessonKey(f), /\.json$/.test(f) ? f : f + '.json');
+    };
+    raw.events.forEach(e => noteFile(e.lessonId));
+    raw.attempts.forEach(a => noteFile(a.lessonFile));
+    raw.errors.forEach(e => noteFile(e.lessonFile));
+
+    // The app, version and device each student uses: the latest app_open, else a problem
+    // note, else a report.
+    const client = new Map();
+    const byTime = (a, b) => (a.t || 0) - (b.t || 0);
+    [...raw.events].filter(e => e.type === 'app_open' && e.userId).sort(byTime)
+        .forEach(e => client.set(e.userId, { platform: e.platform, app: e.app, build: e.build, ua: e.ua, screen: e.screen }));
+    [...raw.errors].filter(e => e.userId).sort(byTime).forEach(e => {
+        if (!client.has(e.userId)) client.set(e.userId, { platform: e.platform, app: e.app, build: e.build, ua: e.ua, screen: e.screen });
+    });
+    raw.reports.filter(r => r.uid).forEach(r => {
+        if (!client.has(r.uid)) client.set(r.uid, { platform: guessPlatform(r.userAgent), ua: r.userAgent });
+    });
+    const real = u => u && u !== 'anonymous';
+    return {
+        students, files, client,
+        events: raw.events.filter(e => real(e.userId)),
+        attempts: raw.attempts.filter(a => real(a.userId)),
+        errors: raw.errors,
+        reports: raw.reports
+    };
+}
+
+function filtered() {
+    const meOut = uid => S.hideMe && uid && uid === S.me;
+    const userOk = uid => {
+        if (meOut(uid)) return false;
+        if (S.platform === 'all') return true;
+        const c = D.client.get(uid);
+        return !!c && c.platform === S.platform;
+    };
+    return {
+        events: D.events.filter(e => userOk(e.userId)),
+        attempts: D.attempts.filter(a => userOk(a.userId)),
+        errors: D.errors.filter(e => !meOut(e.userId) && (S.platform === 'all' || e.platform === S.platform)),
+        reports: D.reports.filter(r => userOk(r.uid))
+    };
+}
+
+// ------------------------------------------------------------------ lessons
+function lessonInfo(k) { const v = LESSONS.get(k); return v && typeof v === 'object' ? v : null; }
+function lessonTitle(k) { const l = lessonInfo(k); return l ? l.title : k || 'unknown lesson'; }
+function stageInfo(k, i) { const l = lessonInfo(k); return l && l.stages[i] || null; }
+function stageKind(st) {
+    if (!st) return '';
+    if (st.choices) return 'choice';
+    if (/^question/.test(st.type)) return 'written answer';
+    return 'explanation';
+}
+async function loadLessons() {
+    const keys = [...D.files.keys()].filter(k => !LESSONS.has(k)).slice(0, 120);
+    if (!keys.length) return;
+    keys.forEach(k => LESSONS.set(k, 'loading'));
+    await Promise.all(keys.map(async k => {
+        try {
+            // Always this site's copy of the lesson (thelo.ink, or a local preview).
+            const path = new URL(D.files.get(k), location.href).pathname;
+            const r = await fetch(path);
+            if (!r.ok) throw new Error(r.status);
+            const j = await r.json();
+            LESSONS.set(k, {
+                title: j.lessonTitle || k,
+                stages: (j.stages || []).map(s => {
+                    let mcq = s.optionsQuiz;
+                    if (typeof mcq === 'string') { try { mcq = JSON.parse(mcq); } catch (e) { mcq = null; } }
+                    return {
+                        type: s.type || '', headline: s.headline || '', answer: s.correctAnswer,
+                        choices: mcq && Array.isArray(mcq.choices) ? mcq.choices : null,
+                        correctIndex: mcq ? mcq.correctIndex : null
+                    };
+                })
+            });
+        } catch (e) { LESSONS.set(k, null); }
+    }));
+    render();
+}
+
+// ------------------------------------------------------------------ people
+function studentName(uid) {
+    if (!uid) return 'not signed in';
+    const s = D.students.get(uid);
+    if (!s) return 'guest ' + uid.slice(0, 5);
+    return [s.firstName, s.lastName].filter(Boolean).join(' ') || s.email || uid.slice(0, 6);
+}
+function studentLine(uid) {
+    const s = D.students.get(uid);
+    if (!s) return '';
+    const p = s.preferences || {};
+    const lang = { hy: 'Armenian', en: 'English', ru: 'Russian' }[p.language] || p.language || '';
+    const grade = p.grade ? 'grade ' + p.grade + (p.stream === 'adv' ? ' adv' : '') : '';
+    return [grade, lang, s.age ? s.age + ' y' : ''].filter(Boolean).join(' · ');
+}
+function clientLine(uid) {
+    const c = D.client.get(uid);
+    if (!c) return '';
+    return [platLabel(c.platform) + (c.app ? ' ' + c.app : ''), device(c.ua)].filter(x => x && x !== '—').join(' · ');
+}
+
+// ------------------------------------------------------------------ timeline text
+const SKIP = new Set(['stage_started', 'handwriting_check_attempt']);
+function item(kind, x) {
+    // -> { t, uid, icon, html } or null
+    const step = (k, i) => `step ${(+i || 0) + 1}${lessonInfo(k) ? ' of <b>' + esc(lessonTitle(k)) + '</b>' : ' of ' + esc(k)}`;
+    if (kind === 'event') {
+        const k = lessonKey(x.lessonId);
+        const L = `<b>${esc(lessonTitle(k))}</b>`;
+        let icon = '•', html;
+        switch (x.type) {
+            case 'app_open': icon = '📱'; html = `Opened the ${esc(platLabel(x.platform))}${x.app ? ' ' + esc(x.app) : ''} <span class="muted">${esc(device(x.ua))} · ${esc(x.screen || '')}</span>`; break;
+            case 'new_signup': icon = '✨'; html = 'Signed up'; break;
+            case 'login': icon = '🔑'; html = 'Signed in'; break;
+            case 'lesson_started': icon = '▶️'; html = `Started ${L}`; break;
+            case 'lesson_completed': icon = '🏁'; html = `Finished ${L} in ${dur(x.timeToCompleteSeconds)}${x.sessionScore != null ? ' · ' + x.sessionScore + ' stars' : ''}`; break;
+            case 'lesson_abandoned': {
+                icon = '🚪';
+                const at = x.stageIndex ?? x.lastCompletedStageIndex;
+                const total = x.totalStages ?? x.totalStagesInLesson;
+                html = `Left ${L} at step ${(+at || 0) + 1}${total ? ' of ' + total : ''}${x.secondsInLesson != null ? ' after ' + dur(x.secondsInLesson) : ''}${x.mode === 'tutorial' ? ' <span class="tag">tutorial</span>' : ''}`;
+                break;
+            }
+            case 'stage_completed': icon = '✔️'; html = `Done ${step(k, x.stageIndex)} · ${plural(x.attempts || 1, 'try', 'tries')} · ${dur(x.timeSpentSeconds)}`; break;
+            case 'hint_requested': icon = '💡'; html = `Hint (level ${x.hintLevel || 1}) at ${step(k, x.stageIndex)}`; break;
+            case 'guide_started': icon = '🪜'; html = `Started Step by step at ${step(k, x.stageIndex)}`; break;
+            case 'guide_finished': icon = '🪜'; html = `Finished Step by step at ${step(k, x.stageIndex)} (${plural(x.steps || 0, 'step', 'steps')})`; break;
+            case 'scan_solved': icon = '📷'; html = 'Scan: solved a photographed problem'; break;
+            case 'scan_practice_finished': icon = '📷'; html = `Scan practice: ${x.solved ?? '?'} of ${x.total ?? '?'} solved`; break;
+            case 'explain_opened': icon = '💬'; html = 'Opened Explain it to me'; break;
+            case 'explain_step': icon = '💬'; html = 'Explain it to me: asked for the next step'; break;
+            default:
+                if (SKIP.has(x.type)) return null;
+                html = esc(x.type || 'event');
+        }
+        return { t: x.t, uid: x.userId, icon, html, type: x.type };
+    }
+    if (kind === 'attempt') {
+        const k = lessonKey(x.lessonId || x.lessonFile);
+        const ok = x.status === 'correct';
+        const what = x.kind === 'choice' ? 'picked' : 'checker read';
+        return {
+            t: x.t, uid: x.userId, icon: ok ? '✅' : '❌', wrong: !ok,
+            html: `${ok ? 'Right' : 'Wrong'} at ${step(k, x.stageIndex)}: ${what} <span class="q">${x.detectedAnswer ? rich(x.detectedAnswer) : '<i class="muted">nothing</i>'}</span>`
+                + ` <span class="muted">(expected ${rich(x.correctAnswer)})</span>`
+                + (x.feedback && !ok ? `<div class="muted small">${rich(x.feedback)}</div>` : '')
+        };
+    }
+    if (kind === 'error') {
+        const k = lessonKey(x.lessonFile);
+        return {
+            t: x.t, uid: x.userId, icon: '⚠️',
+            html: `${kindTag(x.kind)} on ${esc(x.page)}${k ? ' · ' + step(k, x.stage) : ''}: <span class="mono">${esc(x.message)}</span>`
+                + (x.count > 1 ? ` <span class="tag">×${x.count}</span>` : '') + (x.online === false ? ' <span class="tag amber">offline</span>' : '')
+        };
+    }
+    if (kind === 'report') {
+        return { t: x.t, uid: x.uid, icon: '📝', html: `Report from Profile: “${esc(x.text)}” <span class="muted small">${esc(x.version || '')}</span>` };
+    }
+    return null;
+}
+
+// ------------------------------------------------------------------ views
+function tiles(F) {
+    const users = new Set([...F.events, ...F.attempts].map(x => x.userId));
+    F.errors.forEach(e => e.userId && users.add(e.userId));
+    const count = t => F.events.filter(e => e.type === t).length;
+    const started = count('lesson_started'), finished = count('lesson_completed'), left = count('lesson_abandoned');
+    const wrong = F.attempts.filter(a => a.status !== 'correct').length;
+    const problems = F.errors.reduce((n, e) => n + (e.count || 1), 0);
+    const kinds = new Set(F.errors.map(e => e.kind + '|' + signature(e.message))).size;
+    const hit = new Set(F.errors.filter(e => e.userId).map(e => e.userId)).size;
+    const t = (n, l, s, bad) => `<div class="card tile${bad ? ' bad' : ''}"><div class="l">${l}</div><div class="n">${n}</div><div class="s">${s || '&nbsp;'}</div></div>`;
+    $('#tiles').innerHTML = [
+        t(users.size, 'Active students', ''),
+        t(started, 'Lessons started', ''),
+        t(finished, 'Lessons finished', started ? pct(finished, started) + ' of started' : ''),
+        t(left, 'Left a lesson early', '', left > 0),
+        t(F.attempts.length, 'Answers checked', F.attempts.length ? `${wrong} wrong (${pct(wrong, F.attempts.length)})` : ''),
+        t(problems, 'App problems', problems ? `${plural(kinds, 'kind', 'kinds')} · ${plural(hit, 'student', 'students')}` : '', problems > 0),
+        t(F.reports.length, 'Reports', 'Profile → Report a problem', F.reports.length > 0)
+    ].join('');
+}
+
+function toggle(key) { S.open.has(key) ? S.open.delete(key) : S.open.add(key); render(); }
+
+function viewProblems(F) {
+    const groups = new Map();
+    for (const e of F.errors) {
+        const key = 'p|' + e.kind + '|' + signature(e.message);
+        let g = groups.get(key);
+        if (!g) groups.set(key, g = { key, kind: e.kind, message: e.message, count: 0, users: new Set(), guests: 0, pages: new Set(), where: new Set(), list: [], last: e.t });
+        g.count += e.count || 1;
+        g.list.push(e);
+        if (e.userId) g.users.add(e.userId); else g.guests++;
+        g.pages.add(e.page);
+        g.where.add(platLabel(e.platform) + (e.app ? ' ' + e.app : '') + (e.build ? ' · pages ' + e.build : ''));
+        if (e.t && (!g.last || e.t > g.last)) g.last = e.t;
+    }
+    const list = [...groups.values()].sort(S.problemSort === 'often'
+        ? (a, b) => b.count - a.count || (b.last || 0) - (a.last || 0)
+        : (a, b) => (b.last || 0) - (a.last || 0));
+
+    let html = `<div class="card"><div class="section-head"><h2>Problems in the app</h2>
+        <div class="seg" id="psort"><button data-s="newest" class="${S.problemSort === 'newest' ? 'on' : ''}">Newest</button><button data-s="often" class="${S.problemSort === 'often' ? 'on' : ''}">Most often</button></div></div>`;
+    if (!list.length) html += `<div class="empty">No problems recorded in this time. 🎉</div>`;
+    else {
+        html += `<div class="scroll"><table><thead><tr><th>Problem</th><th class="num">Times</th><th class="num">Students</th><th>Pages</th><th>App</th><th>Last</th></tr></thead><tbody>`;
+        for (const g of list) {
+            const open = S.open.has(g.key);
+            html += `<tr class="row${open ? ' open' : ''}" data-open="${esc(g.key)}">
+                <td><div class="clip">${kindTag(g.kind)}<span class="mono">${esc(g.message)}</span></div></td>
+                <td class="num">${g.count}</td>
+                <td class="num">${g.users.size}${g.guests ? ` <span class="muted small">+${g.guests} signed out</span>` : ''}</td>
+                <td>${[...g.pages].map(p => `<span class="tag">${esc(p)}</span>`).join('')}</td>
+                <td class="small">${[...g.where].slice(0, 3).map(esc).join('<br>')}</td>
+                <td class="small" title="${esc(when(g.last))}">${ago(g.last)}</td></tr>`;
+            if (open) {
+                html += `<tr class="detail"><td colspan="6"><div class="mono small" style="white-space:pre-wrap;margin-bottom:8px">${esc(g.message)}</div>
+                    <div class="sub"><table><thead><tr><th>When</th><th>Student</th><th>Where</th><th>Device</th><th>App</th><th>Screen</th><th>Code line</th></tr></thead><tbody>
+                    ${g.list.slice(0, 60).map(e => {
+                        const k = lessonKey(e.lessonFile);
+                        return `<tr><td class="small" title="${esc(when(e.t))}">${esc(when(e.t))}${e.late ? ' <span class="tag">sent later</span>' : ''}</td>
+                            <td>${esc(studentName(e.userId))}</td>
+                            <td>${esc(e.page)}${k ? `<div class="small muted">${esc(lessonTitle(k))}${e.stage != null ? ' · step ' + (e.stage + 1) : ''}</div>` : ''}</td>
+                            <td class="small">${esc(device(e.ua))}</td>
+                            <td class="small">${esc(platLabel(e.platform))} ${esc(e.app || '')}<div class="muted">pages ${esc(e.build || '?')}</div></td>
+                            <td class="small">${esc(e.screen || '')}${e.online === false ? ' <span class="tag amber">offline</span>' : ''}${e.count > 1 ? ` <span class="tag">×${e.count}</span>` : ''}</td>
+                            <td class="small mono">${esc(String(e.source || '').replace(/^.*\//, ''))}</td></tr>`;
+                    }).join('')}</tbody></table></div></td></tr>`;
+            }
+        }
+        html += `</tbody></table></div>`;
+    }
+    html += `</div>`;
+
+    html += `<div class="card" style="margin-top:14px"><div class="section-head"><h2>Reports from students</h2><span class="muted small">Profile → Report a problem</span></div>`;
+    if (!F.reports.length) html += `<div class="empty">No reports in this time.</div>`;
+    else html += `<ul class="feed">${[...F.reports].sort((a, b) => (b.t || 0) - (a.t || 0)).map(r => `<li><span class="t" title="${esc(when(r.t))}">${esc(when(r.t))}</span><span class="i">📝</span>
+        <div><span class="who-name">${esc(studentName(r.uid))}</span> <span class="muted small">${esc(studentLine(r.uid))}</span><div style="white-space:pre-wrap">${esc(r.text)}</div>
+        <div class="muted small">${esc(r.version || '')} · ${esc(device(r.userAgent))} · ${esc(r.page || '')}</div></div></li>`).join('')}</ul>`;
+    html += `</div>`;
+    return html;
+}
+
+function stageGroups(F) {
+    const groups = new Map();
+    const get = (k, i) => {
+        const key = 'q|' + k + '|' + i;
+        let g = groups.get(key);
+        if (!g) groups.set(key, g = { key, k, i: +i, list: [], wrong: 0, users: new Set(), wrongUsers: new Set(), firstWrong: 0, firstAll: 0, hints: 0, guides: 0, kind: '' });
+        return g;
+    };
+    for (const a of F.attempts) {
+        const g = get(lessonKey(a.lessonFile || a.lessonId), a.stageIndex ?? 0);
+        g.list.push(a);
+        g.users.add(a.userId);
+        if (a.kind) g.kind = a.kind;
+        if (a.status !== 'correct') { g.wrong++; g.wrongUsers.add(a.userId); }
+    }
+    for (const e of F.events) {
+        if (e.type !== 'hint_requested' && e.type !== 'guide_started') continue;
+        const key = 'q|' + lessonKey(e.lessonId) + '|' + (e.stageIndex ?? 0);
+        const g = groups.get(key);
+        if (!g) continue;
+        if (e.type === 'hint_requested') g.hints++; else g.guides++;
+    }
+    for (const g of groups.values()) {
+        // Each student's first answer to this question.
+        const first = new Map();
+        [...g.list].sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(a => { if (!first.has(a.userId)) first.set(a.userId, a); });
+        g.firstAll = first.size;
+        g.firstWrong = [...first.values()].filter(a => a.status !== 'correct').length;
+    }
+    return groups;
+}
+
+function viewAnswers(F) {
+    const list = [...stageGroups(F).values()].filter(g => g.wrong > 0)
+        .sort((a, b) => b.wrong - a.wrong || (b.firstWrong / (b.firstAll || 1)) - (a.firstWrong / (a.firstAll || 1)));
+    let html = `<div class="card"><div class="section-head"><h2>Where students answer wrong</h2>
+        <span class="muted small">Open a question to see what each student wrote. If the checker read a right answer and still said wrong, the checker made the mistake.</span></div>`;
+    if (!list.length) return html + `<div class="empty">No wrong answers in this time.</div></div>`;
+    html += `<div class="scroll"><table><thead><tr><th>Question</th><th class="num">Wrong</th><th class="num">Wrong first try</th><th class="num">Hints</th><th class="num">Step by step</th></tr></thead><tbody>`;
+    for (const g of list) {
+        const st = stageInfo(g.k, g.i);
+        const open = S.open.has(g.key);
+        const rate = g.list.length ? g.wrong / g.list.length : 0;
+        html += `<tr class="row${open ? ' open' : ''}" data-open="${esc(g.key)}">
+            <td><div class="small muted">${esc(lessonTitle(g.k))} · step ${g.i + 1} ${g.kind === 'choice' ? '<span class="tag blue">choice</span>' : '<span class="tag">written</span>'}</div>
+                <div class="clip">${st ? rich(st.headline) : '<span class="muted">…</span>'}</div></td>
+            <td class="num">${g.wrong} of ${g.list.length}<div class="bar-in"><i style="width:${Math.round(rate * 100)}%"></i></div></td>
+            <td class="num">${g.firstWrong} of ${plural(g.firstAll, 'student', 'students')}</td>
+            <td class="num">${g.hints || ''}</td><td class="num">${g.guides || ''}</td></tr>`;
+        if (open) html += `<tr class="detail"><td colspan="5">${answerDetail(g, st)}</td></tr>`;
+    }
+    return html + `</tbody></table></div></div>`;
+}
+
+function answerDetail(g, st) {
+    const expectedCounts = new Map();
+    g.list.forEach(a => expectedCounts.set(a.correctAnswer, (expectedCounts.get(a.correctAnswer) || 0) + 1));
+    const expected = st && st.answer != null ? st.answer
+        : st && st.choices ? st.choices[st.correctIndex]
+        : [...expectedCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    let html = `<dl class="kv"><dt>Question</dt><dd>${st ? rich(st.headline) : esc(lessonTitle(g.k) + ' · step ' + (g.i + 1))}</dd>
+        <dt>Right answer</dt><dd class="q">${rich(expected ?? '—')}</dd></dl>`;
+
+    // What was written (as read by the checker) or picked, most common first.
+    const said = new Map();
+    for (const a of g.list) {
+        const key = String(a.detectedAnswer || '').trim() || '(nothing read)';
+        let s = said.get(key);
+        if (!s) said.set(key, s = { key, n: 0, right: 0, users: new Set(), feedback: '' });
+        s.n++; s.users.add(a.userId);
+        if (a.status === 'correct') s.right++;
+        else if (!s.feedback && a.feedback) s.feedback = a.feedback;
+    }
+    const rows = [...said.values()].sort((a, b) => b.n - a.n);
+    html += `<div class="sub"><h3>${g.kind === 'choice' ? 'Choices picked' : 'What the checker read'}</h3><div class="scroll"><table><thead><tr>
+        <th>${g.kind === 'choice' ? 'Picked' : 'Read'}</th><th class="num">Times</th><th class="num">Students</th><th>Checker said</th><th>Feedback given</th></tr></thead><tbody>
+        ${rows.map(s => `<tr><td class="q">${s.key === '(nothing read)' ? '<i class="muted">nothing read</i>' : rich(s.key)}</td><td class="num">${s.n}</td><td class="num">${s.users.size}</td>
+            <td>${s.right === s.n ? '<span class="tag green">right</span>' : s.right ? `<span class="tag amber">${s.right} right, ${s.n - s.right} wrong</span>` : '<span class="tag red">wrong</span>'}</td>
+            <td class="small">${rich(s.feedback)}</td></tr>`).join('')}</tbody></table></div></div>`;
+
+    html += `<div class="sub"><h3>Every answer</h3><div class="scroll"><table><thead><tr><th>When</th><th>Student</th><th></th><th>${g.kind === 'choice' ? 'Picked' : 'Read'}</th><th>Feedback</th></tr></thead><tbody>
+        ${[...g.list].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 80).map(a => `<tr><td class="small">${esc(when(a.t))}</td><td>${esc(studentName(a.userId))}</td>
+            <td>${a.status === 'correct' ? '✅' : '❌'}</td><td class="q">${a.detectedAnswer ? rich(a.detectedAnswer) : '<i class="muted">nothing</i>'}</td>
+            <td class="small">${rich(a.feedback || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
+    return html;
+}
+
+function lessonStats(F) {
+    const L = new Map();
+    const get = k => {
+        let l = L.get(k);
+        if (!l) L.set(k, l = { k, started: new Set(), starts: 0, finished: new Set(), finishes: 0, times: [], left: 0, wrong: 0, problems: 0, stages: new Map(), last: null });
+        return l;
+    };
+    const stage = (l, i) => {
+        i = +i || 0;
+        let s = l.stages.get(i);
+        if (!s) l.stages.set(i, s = { reached: new Set(), done: 0, time: [], tries: [], wrong: 0, checks: 0, hints: 0, guides: 0, left: 0 });
+        return s;
+    };
+    for (const e of F.events) {
+        if (!e.lessonId) continue;
+        const l = get(lessonKey(e.lessonId));
+        if (e.t && (!l.last || e.t > l.last)) l.last = e.t;
+        switch (e.type) {
+            case 'lesson_started': l.starts++; l.started.add(e.userId); break;
+            case 'lesson_completed': l.finishes++; l.finished.add(e.userId); if (e.timeToCompleteSeconds) l.times.push(e.timeToCompleteSeconds); break;
+            case 'lesson_abandoned': if (e.mode !== 'tutorial') { l.left++; stage(l, e.stageIndex ?? e.lastCompletedStageIndex).left++; } break;
+            case 'stage_started': stage(l, e.stageIndex).reached.add(e.userId); break;
+            case 'stage_completed': { const s = stage(l, e.stageIndex); s.done++; if (e.timeSpentSeconds != null) s.time.push(e.timeSpentSeconds); if (e.attempts) s.tries.push(e.attempts); break; }
+            case 'hint_requested': stage(l, e.stageIndex).hints++; break;
+            case 'guide_started': stage(l, e.stageIndex).guides++; break;
+        }
+    }
+    for (const a of F.attempts) {
+        const l = get(lessonKey(a.lessonFile || a.lessonId));
+        const s = stage(l, a.stageIndex);
+        s.checks++;
+        if (a.status !== 'correct') { s.wrong++; l.wrong++; }
+    }
+    for (const e of F.errors) if (e.lessonFile) get(lessonKey(e.lessonFile)).problems += e.count || 1;
+    return L;
+}
+
+function viewLessons(F) {
+    const list = [...lessonStats(F).values()].filter(l => l.k)
+        .sort((a, b) => (b.last || 0) - (a.last || 0));
+    let html = `<div class="card"><div class="section-head"><h2>Lessons</h2><span class="muted small">Open a lesson for each step: who reached it, wrong answers, time and where students left.</span></div>`;
+    if (!list.length) return html + `<div class="empty">No lessons in this time.</div></div>`;
+    html += `<div class="scroll"><table><thead><tr><th>Lesson</th><th class="num">Started</th><th class="num">Finished</th><th class="num">Left early</th><th class="num">Usual time</th><th class="num">Wrong answers</th><th class="num">Problems</th></tr></thead><tbody>`;
+    for (const l of list) {
+        const key = 'l|' + l.k;
+        const open = S.open.has(key);
+        html += `<tr class="row${open ? ' open' : ''}" data-open="${esc(key)}">
+            <td><b>${esc(lessonTitle(l.k))}</b><div class="small muted">${esc(l.k)}</div></td>
+            <td class="num">${plural(l.started.size, 'student', 'students')}</td>
+            <td class="num">${l.finished.size}${l.started.size ? ` <span class="muted small">${pct(l.finished.size, l.started.size)}</span>` : ''}</td>
+            <td class="num">${l.left ? `<span class="tag red">${l.left}</span>` : ''}</td>
+            <td class="num">${dur(median(l.times))}</td>
+            <td class="num">${l.wrong || ''}</td>
+            <td class="num">${l.problems ? `<span class="tag red">${l.problems}</span>` : ''}</td></tr>`;
+        if (open) {
+            const info = lessonInfo(l.k);
+            const n = Math.max(info ? info.stages.length : 0, ...[...l.stages.keys()].map(i => i + 1));
+            let rows = '';
+            for (let i = 0; i < n; i++) {
+                const s = l.stages.get(i) || { reached: new Set(), done: 0, time: [], tries: [], wrong: 0, checks: 0, hints: 0, guides: 0, left: 0 };
+                const st = stageInfo(l.k, i);
+                rows += `<tr><td class="num">${i + 1}</td><td><span class="tag">${esc(stageKind(st) || '?')}</span></td>
+                    <td><div class="clip">${st ? rich(st.headline) : ''}</div></td>
+                    <td class="num">${s.reached.size || ''}</td><td class="num">${s.checks ? `${s.wrong} of ${s.checks}` : ''}</td>
+                    <td class="num">${s.tries.length ? (Math.round(avg(s.tries) * 10) / 10) : ''}</td>
+                    <td class="num">${s.time.length ? dur(median(s.time)) : ''}</td>
+                    <td class="num">${s.hints || ''}</td><td class="num">${s.guides || ''}</td>
+                    <td class="num">${s.left ? `<span class="tag red">${s.left}</span>` : ''}</td></tr>`;
+            }
+            html += `<tr class="detail"><td colspan="7"><div class="sub" style="margin-top:0"><div class="scroll"><table><thead><tr><th class="num">Step</th><th>Kind</th><th>Text</th>
+                <th class="num">Reached</th><th class="num">Wrong</th><th class="num">Tries</th><th class="num">Usual time</th><th class="num">Hints</th><th class="num">Step by step</th><th class="num">Left here</th></tr></thead>
+                <tbody>${rows}</tbody></table></div></div></td></tr>`;
+        }
+    }
+    return html + `</tbody></table></div></div>`;
+}
+
+function allItems(F, filter) {
+    const out = [];
+    F.events.forEach(e => out.push(item('event', e)));
+    F.attempts.forEach(a => out.push(item('attempt', a)));
+    F.errors.forEach(e => out.push(item('error', e)));
+    F.reports.forEach(r => out.push(item('report', r)));
+    return out.filter(Boolean).filter(filter || (() => true)).sort((a, b) => (b.t || 0) - (a.t || 0));
+}
+function feed(items, showWho) {
+    if (!items.length) return `<div class="empty">Nothing yet.</div>`;
+    return `<ul class="feed">${items.map(x => `<li><span class="t" title="${esc(when(x.t))}">${esc(when(x.t))}</span><span class="i">${x.icon}</span>
+        <div>${showWho ? `<span class="who-name">${esc(studentName(x.uid))}</span> ` : ''}${x.html}</div></li>`).join('')}</ul>`;
+}
+
+function viewStudents(F) {
+    const S2 = new Map();
+    const get = uid => {
+        let s = S2.get(uid);
+        if (!s) S2.set(uid, s = { uid, last: null, started: 0, finished: 0, left: 0, wrong: 0, checks: 0, problems: 0 });
+        return s;
+    };
+    const seen = (s, t) => { if (t && (!s.last || t > s.last)) s.last = t; };
+    for (const e of F.events) {
+        const s = get(e.userId); seen(s, e.t);
+        if (e.type === 'lesson_started') s.started++;
+        if (e.type === 'lesson_completed') s.finished++;
+        if (e.type === 'lesson_abandoned') s.left++;
+    }
+    for (const a of F.attempts) { const s = get(a.userId); seen(s, a.t); s.checks++; if (a.status !== 'correct') s.wrong++; }
+    for (const e of F.errors) if (e.userId) { const s = get(e.userId); seen(s, e.t); s.problems += e.count || 1; }
+    for (const r of F.reports) if (r.uid) seen(get(r.uid), r.t);
+    const q = S.search.trim().toLowerCase();
+    const list = [...S2.values()].filter(s => !q || (studentName(s.uid) + ' ' + (D.students.get(s.uid)?.email || '')).toLowerCase().includes(q))
+        .sort((a, b) => (b.last || 0) - (a.last || 0));
+    let html = `<div class="card"><div class="section-head"><h2>Students</h2><input class="search" id="search" placeholder="Find a student" value="${esc(S.search)}"></div>`;
+    if (!list.length) return html + `<div class="empty">No students in this time.</div></div>`;
+    html += `<div class="scroll"><table><thead><tr><th>Student</th><th>App and device</th><th class="num">Lessons</th><th class="num">Left early</th><th class="num">Wrong answers</th><th class="num">Problems</th><th>Last seen</th></tr></thead><tbody>`;
+    for (const s of list) {
+        const key = 's|' + s.uid;
+        const open = S.open.has(key);
+        const doc = D.students.get(s.uid);
+        html += `<tr class="row${open ? ' open' : ''}" data-open="${esc(key)}">
+            <td><b>${esc(studentName(s.uid))}</b>${s.uid === S.me ? ' <span class="tag blue">you</span>' : ''}<div class="small muted">${esc(studentLine(s.uid))}${doc && doc.email ? ' · ' + esc(doc.email) : ''}</div></td>
+            <td class="small">${esc(clientLine(s.uid)) || '<span class="muted">not known yet</span>'}</td>
+            <td class="num">${s.finished} of ${s.started}</td>
+            <td class="num">${s.left || ''}</td>
+            <td class="num">${s.checks ? `${s.wrong} of ${s.checks}` : ''}</td>
+            <td class="num">${s.problems ? `<span class="tag red">${s.problems}</span>` : ''}</td>
+            <td class="small" title="${esc(when(s.last))}">${ago(s.last)}</td></tr>`;
+        if (open) {
+            const items = allItems(F, x => x.uid === s.uid).slice(0, 300);
+            html += `<tr class="detail"><td colspan="7"><div class="card">${feed(items, false)}</div></td></tr>`;
+        }
+    }
+    return html + `</tbody></table></div></div>`;
+}
+
+function viewLatest(F) {
+    const quiet = new Set(['stage_completed', 'login']);
+    const items = allItems(F, x => x.icon !== '✅' && !quiet.has(x.type)).slice(0, 300);
+    return `<div class="card"><div class="section-head"><h2>Latest</h2><span class="muted small">Everything except right answers and finished steps, newest first.</span></div>${feed(items, true)}</div>`;
+}
+
+// ------------------------------------------------------------------ render
+const TABS = [
+    ['problems', 'Problems'], ['answers', 'Wrong answers'], ['lessons', 'Lessons'], ['students', 'Students'], ['latest', 'Latest']
+];
+function render() {
+    if (!D) return;
+    const F = filtered();
+    tiles(F);
+    const nProblems = new Set(F.errors.map(e => e.kind + '|' + signature(e.message))).size + F.reports.length;
+    const nWrong = F.attempts.filter(a => a.status !== 'correct').length;
+    $('#tabs').innerHTML = TABS.map(([id, label]) => {
+        const c = id === 'problems' ? nProblems : id === 'answers' ? nWrong : null;
+        return `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${label}${c ? `<span class="count${id === 'problems' ? ' bad' : ''}">${c}</span>` : ''}</button>`;
+    }).join('');
+    const view = { problems: viewProblems, answers: viewAnswers, lessons: viewLessons, students: viewStudents, latest: viewLatest }[S.tab];
+    const focused = document.activeElement && document.activeElement.id === 'search';
+    $('#view').innerHTML = view(F);
+    if (focused) { const s = $('#search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    $('#notices').innerHTML = (SAMPLE ? [`<div class="notice info">Sample data: made-up students, to show what this page looks like. Real data: open this page without ?sample=1.</div>`] : [])
+        .concat(S.notices.map(n => `<div class="notice">${esc(n)}</div>`)).join('');
+}
+window.__rerender = render;
+
+// ------------------------------------------------------------------ events
+document.addEventListener('click', ev => {
+    const tab = ev.target.closest('[data-tab]');
+    if (tab) { S.tab = tab.dataset.tab; render(); return; }
+    const plat = ev.target.closest('#platform [data-p]');
+    if (plat) {
+        S.platform = plat.dataset.p;
+        document.querySelectorAll('#platform button').forEach(b => b.classList.toggle('on', b === plat));
+        render(); return;
+    }
+    const sort = ev.target.closest('#psort [data-s]');
+    if (sort) { S.problemSort = sort.dataset.s; render(); return; }
+    if (ev.target.closest('.detail')) return;
+    const row = ev.target.closest('[data-open]');
+    if (row) toggle(row.dataset.open);
+});
+document.addEventListener('input', ev => {
+    if (ev.target.id === 'search') { S.search = ev.target.value; render(); }
+});
+$('#hideMe').addEventListener('change', e => { S.hideMe = e.target.checked; render(); });
+$('#range').addEventListener('change', e => { S.days = +e.target.value; reload(); });
+$('#refresh').addEventListener('click', () => reload());
+let autoTimer = null;
+$('#auto').addEventListener('change', e => {
+    clearInterval(autoTimer);
+    if (e.target.checked) autoTimer = setInterval(() => { if (!document.hidden) reload(true); }, 120000);
+});
+
+// ------------------------------------------------------------------ loading
+let loadingNow = false;
+async function reload(quiet) {
+    if (loadingNow) return;
+    loadingNow = true;
+    if (!quiet) { $('#loading').hidden = false; $('#loading').textContent = 'Loading…'; }
+    try {
+        const raw = SAMPLE ? await sampleData(S.days) : await loadLive(S.days);
+        D = prepare(raw);
+        $('#gate').hidden = true;
+        $('#app').hidden = false;
+        render();
+        loadLessons();
+    } catch (e) {
+        if (e && e.notStaff) showGate('notStaff');
+        else { $('#notices').innerHTML = `<div class="notice">Could not load: ${esc(e && e.message || e)}</div>`; }
+    } finally {
+        loadingNow = false;
+        $('#loading').hidden = true;
+    }
+}
+
+function showGate(why) {
+    $('#app').hidden = true;
+    $('#loading').hidden = true;
+    const g = $('#gate');
+    g.hidden = false;
+    if (why === 'notStaff') {
+        g.innerHTML = `<h2>Not a staff account</h2><p class="muted">${esc(S.meEmail || 'This account')} can't see testing data. Sign out, then sign in with the staff account.</p>
+            <button class="btn primary" id="gateOut">Sign out</button>`;
+        $('#gateOut').onclick = () => fb.auth.signOut(fb.authInst);
+        return;
+    }
+    g.innerHTML = `<h2>Sign in</h2><p class="muted">With the staff account. If you are already signed in on thelo.ink in this browser, this page uses that.</p>
+        <form id="signin"><input type="email" id="em" placeholder="Email" autocomplete="username" required>
+        <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+        <button class="btn primary" type="submit">Sign in</button></form><p class="muted small" id="gateMsg"></p>`;
+    $('#signin').onsubmit = async ev => {
+        ev.preventDefault();
+        $('#gateMsg').textContent = 'Signing in…';
+        try { await fb.auth.signInWithEmailAndPassword(fb.authInst, $('#em').value.trim(), $('#pw').value); }
+        catch (e) { $('#gateMsg').textContent = 'Could not sign in: ' + (e.code || e.message); }
+    };
+}
+
+async function start() {
+    if (SAMPLE) {
+        S.me = 'sample-me';
+        $('#who').innerHTML = `<span>sample</span>`;
+        return reload();
+    }
+    try { await firebaseParts(); }
+    catch (e) { $('#loading').textContent = 'Could not load Firebase. Check the connection and reload.'; return; }
+    fb.auth.onAuthStateChanged(fb.authInst, user => {
+        if (!user || user.isAnonymous) {
+            S.me = null; S.meEmail = '';
+            $('#who').innerHTML = '';
+            showGate('signIn');
+            return;
+        }
+        S.me = user.uid; S.meEmail = user.email || '';
+        $('#who').innerHTML = `<span>${esc(user.email || user.uid)}</span><button id="out">Sign out</button>`;
+        $('#out').onclick = () => fb.auth.signOut(fb.authInst);
+        reload();
+    });
+}
+
+// ------------------------------------------------------------------ sample data
+// Made-up students on real lesson files, so the page can be tried without the database.
+async function sampleData(days) {
+    let seed = 7;
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const files = {
+        en: ['/lessons/FIVE-EN/en-5-01-das.json', '/lessons/FIVE-EN/en-5-01-gorc.json', '/lessons/SEVEN-EN/en-7-01-das.json'],
+        hy: ['/lessons/FIVE-HY/5-01-das.json', '/lessons/FIVE-HY/5-01-gorc.json'],
+        ru: ['/lessons/SIX-RU/ru-6-01-das.json', '/lessons/SIX-RU/ru-6-01-gorc.json']
+    };
+    const lessons = {};
+    await Promise.all(Object.values(files).flat().map(async f => {
+        try { lessons[f] = await (await fetch(f)).json(); } catch (e) { lessons[f] = { stages: [] }; }
+    }));
+    const AND = (model, v) => `Mozilla/5.0 (Linux; Android ${v}; ${model} Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36 thelo-android/1.0-1`;
+    const people = [
+        ['s1', 'Ani', 'Sample', 'en', '5', 'android', AND('SM-A546B', '14')],
+        ['s2', 'Davit', 'Sample', 'hy', '5', 'android', AND('Redmi Note 12', '13')],
+        ['s3', 'Mariam', 'Sample', 'ru', '6', 'android', AND('SM-A155F', '14')],
+        ['s4', 'Narek', 'Sample', 'hy', '5', 'android', AND('moto g54 5G', '14')],
+        ['s5', 'Elen', 'Sample', 'en', '7', 'web', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
+        ['s6', 'Tigran', 'Sample', 'ru', '6', 'android', AND('Pixel 7a', '15')],
+        ['s7', 'Sona', 'Sample', 'en', '5', 'ios', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'],
+        ['sample-me', 'You', '(staff)', 'hy', '5', 'android', AND('SM-S921B', '15')]
+    ];
+    const students = [], events = [], attempts = [], errors = [], reports = [];
+    const now = Date.now();
+    const at = ms => new Date(ms);
+    for (const [id, firstName, lastName, lang, grade, platform, ua] of people) {
+        students.push({ id, firstName, lastName, email: firstName.toLowerCase() + '@example.com', age: 10 + Math.floor(rnd() * 5), preferences: { language: lang, grade }, t: at(now - 20 * 864e5) });
+        const activeDays = Math.min(days, 1 + Math.floor(rnd() * 4));
+        for (let d = 0; d < activeDays; d++) {
+            let t = now - Math.floor(rnd() * days) * 864e5 - Math.floor(rnd() * 8 * 3600e3) - 600e3;
+            if (t < now - days * 864e5) t = now - days * 864e5 + 3600e3;
+            events.push({ type: 'app_open', userId: id, platform, app: platform === 'android' ? '1.0-1' : '', build: '2026.11.30', ua, screen: platform === 'web' ? '1366x768@1' : '393x873@2.75', t: at(t) });
+            const file = pick(files[lang]);
+            const L = lessons[file];
+            const lessonId = 'https://thelo.ink' + file.replace(/\.json$/, '');
+            const startT = t + 30e3;
+            events.push({ type: 'lesson_started', userId: id, lessonId, t: at(startT) });
+            const quitAt = rnd() < 0.3 ? Math.floor(rnd() * L.stages.length) : -1;
+            let cur = startT;
+            for (let i = 0; i < L.stages.length; i++) {
+                const st = L.stages[i];
+                cur += 20e3 + rnd() * 70e3;
+                events.push({ type: 'stage_started', userId: id, lessonId, stageIndex: i, stageType: st.type, t: at(cur) });
+                if (i === quitAt) {
+                    events.push({ type: 'lesson_abandoned', userId: id, lessonId: lessonId, stageIndex: i, totalStages: L.stages.length, secondsInLesson: Math.round((cur - startT) / 1000), mode: 'lesson', t: at(cur + 400e3) });
+                    if (rnd() < 0.5) errors.push({ kind: 'console', message: 'checkAnswer failed: FirebaseError [deadline-exceeded]: deadline-exceeded', source: 'lesson.html:6340:21', page: 'lesson', lessonFile: lessonId + '.json', stage: i, platform, app: '1.0-1', build: '2026.11.30', ua, screen: '393x873@2.75', online: true, count: 1, userId: id, t: at(cur + 90e3) });
+                    break;
+                }
+                const mcq = st.optionsQuiz && typeof st.optionsQuiz === 'object' ? st.optionsQuiz : null;
+                if (!/^question/.test(st.type) && !mcq) continue;
+                const hard = (i * 7 + file.length) % 5 === 0 ? 0.65 : 0.22;
+                let tries = 0;
+                for (;;) {
+                    tries++;
+                    const wrong = tries < 4 && rnd() < hard;
+                    if (mcq) {
+                        const choice = wrong ? pick(mcq.choices.filter((_, k) => k !== mcq.correctIndex)) : mcq.choices[mcq.correctIndex];
+                        attempts.push({ userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong ? 'incorrect' : 'correct', kind: 'choice', correctAnswer: mcq.choices[mcq.correctIndex], detectedAnswer: choice, feedback: '', t: at(cur += 15e3) });
+                    } else {
+                        const right = String(st.correctAnswer ?? '');
+                        const n = parseFloat(right);
+                        const read = !wrong ? right : isFinite(n) ? String(n + pick([-1, 1, 10, -10])) : pick(['?', right.slice(0, -1) || 'x', '']);
+                        const checkerSlip = !wrong && rnd() < 0.06;
+                        attempts.push({ userId: id, lessonFile: lessonId + '.json', lessonId: lessonKey(lessonId), stageIndex: i, status: wrong || checkerSlip ? 'incorrect' : 'correct', kind: 'handwriting', correctAnswer: right, detectedAnswer: read, feedback: wrong || checkerSlip ? pick(['Check the last step again.', 'Almost: look at the place values.', 'The answer is not complete.']) : 'Correct!', t: at(cur += 25e3) });
+                        if (checkerSlip) continue;
+                    }
+                    if (wrong && rnd() < 0.3) events.push({ type: 'hint_requested', userId: id, lessonId, stageIndex: i, hintLevel: 1, t: at(cur += 5e3) });
+                    if (wrong && rnd() < 0.15) events.push({ type: 'guide_started', userId: id, lessonId, stageIndex: i, steps: 0, t: at(cur += 5e3) });
+                    if (!wrong) break;
+                }
+                events.push({ type: 'stage_completed', userId: id, lessonId, stageIndex: i, attempts: tries, timeSpentSeconds: Math.round(20 + rnd() * 90), t: at(cur += 2e3) });
+            }
+            if (quitAt < 0) events.push({ type: 'lesson_completed', userId: id, lessonId, timeToCompleteSeconds: Math.round((cur - startT) / 1000), sessionScore: 40 + Math.floor(rnd() * 40), t: at(cur + 5e3) });
+        }
+    }
+    const somebody = () => pick(people);
+    for (let k = 0; k < 3; k++) {
+        const p = somebody();
+        errors.push({ kind: 'error', message: "TypeError: Cannot read properties of undefined (reading 'type')", source: 'file:///android_asset/lesson.html:4175:44', page: 'lesson', lessonFile: 'https://thelo.ink/lessons/FIVE-HY/5-01-gorc.json', stage: 4, platform: p[5], app: p[5] === 'android' ? '1.0-1' : '', build: '2026.11.30', ua: p[6], screen: '393x873@2.75', online: true, count: 1, userId: p[0], t: at(now - rnd() * days * 864e5) });
+    }
+    errors.push({ kind: 'console', message: 'FirebaseError [unavailable]: Failed to get document because the client is offline.', source: '', page: 'home', lessonFile: '', stage: null, platform: 'android', app: '1.0-1', build: '2026.11.30', ua: people[1][6], screen: '393x873@2.75', online: false, count: 3, late: true, userId: 's2', t: at(now - 2.5 * 3600e3) });
+    errors.push({ kind: 'resource', message: 'Could not load audio', source: 'https://thelo.ink/audio/approve3.mp3', page: 'lesson', lessonFile: '', stage: null, platform: 'web', app: '', build: '2026.11.30', ua: people[4][6], screen: '1366x768@1', online: true, count: 1, userId: 's5', t: at(now - 26 * 3600e3) });
+    errors.push({ kind: 'promise', message: 'FirebaseError [auth/network-request-failed]: Firebase: Error (auth/network-request-failed).', source: '', page: 'home', lessonFile: '', stage: null, platform: 'android', app: '1.0-1', build: '2026.11.30', ua: people[3][6], screen: '393x873@2.75', online: true, count: 1, userId: null, t: at(now - 5 * 3600e3) });
+    reports.push({ uid: 's4', text: 'It said my answer 102 was wrong but I wrote 102', page: 'profile', version: '2026.10.25 android 1.0-1', userAgent: people[3][6], t: at(now - 3 * 3600e3) });
+    reports.push({ uid: 's3', text: 'The board moved when I was writing', page: 'profile', version: '2026.10.25 android 1.0-1', userAgent: people[2][6], t: at(now - 30 * 3600e3) });
+    const inRange = x => x.t >= now - days * 864e5;
+    return { students, events: events.filter(inRange), attempts: attempts.filter(inRange), errors: errors.filter(inRange), reports: reports.filter(inRange) };
+}
+
+start();
+</script>
+</body>
+</html>

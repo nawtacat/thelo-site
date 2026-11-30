@@ -87,6 +87,8 @@ cp -R "$SRC/vendor" "$HERE/vendor"
 cp "$SRC/fonts/Manrope-Variable.ttf" "$HERE/fonts/Manrope-Variable.ttf"
 # The first-run tutorial is loaded by the dashboard, the lesson and the scan page.
 for d in sdashboard learn scan; do cp "$SRC/tutorial.js" "$HERE/$d/tutorial.js"; done
+# The diagnostics script (problems for the testing dashboard) is loaded by every page.
+for d in sdashboard learn scan jump compete; do cp "$SRC/diag.js" "$HERE/$d/diag.js"; done
 
 echo
 # home.html's Tailwind styles are built ahead of time; say so if they have gone stale.
@@ -139,6 +141,14 @@ for d in sdashboard learn scan; do
     else
         echo "  FAIL  tutorial script differs from the app  ($d)"; fail=$((fail+1))
     fi
+done
+for d in sdashboard learn scan jump compete; do
+    if cmp -s "$SRC/diag.js" "$HERE/$d/diag.js"; then
+        echo "  ok    diagnostics script matches the app  ($d)"
+    else
+        echo "  FAIL  diagnostics script differs from the app  ($d)"; fail=$((fail+1))
+    fi
+    check "$HERE/$d/index.html" 'src="diag.js"' 'diagnostics script tag' present
 done
 if cmp -s "$SRC/scan-pad.js" "$HERE/jump/scan-pad.js"; then
     echo "  ok    jump-test whiteboard script matches the app"

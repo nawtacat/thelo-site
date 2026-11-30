@@ -6,6 +6,8 @@
     <link rel="icon" href="https://thelo.ink/img/thelofavicon.png" type="image/png">
     <link rel="apple-touch-icon" href="https://thelo.ink/img/yarnicon.png">
     <title>thelo</title>
+    <!-- First of all scripts: notes problems for the testing dashboard (diag.js). -->
+    <script src="diag.js"></script>
     <script>
         /* Inside the apps this page is not on http(s): it is a file on Android and the app's own
            address on the iPhone. The Firebase Auth SDK loaded below starts Google's "gapi" helper
@@ -306,7 +308,7 @@
             opacity: 1;
          pointer-events: auto;     /* keep drawing events working */
          z-index: 3;
-         cursor: none;
+         cursor: crosshair;   /* a mouse shows where it writes; fingers have no cursor */
          touch-action: none;
        }
         #finalAnswerCanvas {
@@ -1396,8 +1398,10 @@
          height: 35px; /* Adjust the logo size as needed */
          width: auto; /* Makes the logo subtle and less distracting */
        }
-           html, body {
-         cursor: none !important;
+           /* Touch screens only: on a computer the mouse pointer must stay visible
+          (it used to vanish over the whole lesson page on thelo.ink). */
+       @media (hover: none) {
+           html, body { cursor: none !important; }
        }
            /* ===== NEW: On-Canvas Feedback ===== */
        #feedbackCanvas {
@@ -1891,7 +1895,7 @@
                 achievementsPrefix: "🏆 ",
                 blueInkErased: "Կապույտ գրվածքը (պատասխանը) մաքրված է։",
                 authErrorVision: "Ավտորիզացիայի սխալ։ Խնդրում ենք մուտք գործել՝ այս գործառույթն օգտագործելու համար։",
-                lessonFileMissing: 'Սխալ։ Դասի ֆայլը նշված չէ URL-ում։',
+                lessonFileMissing: 'Սխալ։ Դասի ֆայլը նշված չէ URL-ում։', graphBtn: 'Գրաֆիկ',
                 lessonLoadErrorGeneric: "Դասը բեռնելու սխալ։\nԽնդրում ենք վերադառնալ և նորից փորձել։",
                 userNotAuthHandwriting: '⚠️ Օգտատերը նույնականացված չէ: Խնդրում ենք մուտք գործել ձեռագրի վերլուծության գործառույթն օգտագործելու համար:',
                 pointsGained: "+{points} միավոր ձեռք բերվեց։", error: "Սխալ", titleDefaultHy: "thelo AI Գրատախտակ",
@@ -1963,7 +1967,7 @@
 
       blueInkErased: "Your blue ink answer has been erased.",
       authErrorVision: "Please log in to use this feature.",
-      lessonFileMissing: "Lesson file not found. Check the link and try again.",
+      lessonFileMissing: "Lesson file not found. Check the link and try again.", graphBtn: "Graph",
       lessonLoadErrorGeneric: "There was a problem loading the lesson. Please try again.",
       userNotAuthHandwriting: "You're not logged in. Please log in to use handwriting analysis.",
 
@@ -2043,7 +2047,7 @@
 
       blueInkErased: "Ответ синим стёрт.",
       authErrorVision: "Войди в аккаунт, чтобы пользоваться этой функцией.",
-      lessonFileMissing: "Файл урока не найден. Проверь ссылку и попробуй снова.",
+      lessonFileMissing: "Файл урока не найден. Проверь ссылку и попробуй снова.", graphBtn: "График",
       lessonLoadErrorGeneric: "Не удалось загрузить урок. Попробуй ещё раз.",
       userNotAuthHandwriting: "Ты не вошёл (не вошла) в аккаунт. Войди, чтобы проверять рукописные ответы.",
 
@@ -2091,6 +2095,12 @@
 
     let isMobileMode = false;
     let mobileCameraOffset = { x: 0, y: 0 };
+    // The endless board -- strokes kept as points and the view moved with two fingers,
+    // the mouse wheel, a touchpad swipe or a right/middle-button drag -- is used on the
+    // phone and on the website alike. isMobileMode now only picks the phone layout (menu
+    // handle instead of the button bar). The old fixed-size mouse board (captureCanvas,
+    // getDesktopInkData) is no longer reached.
+    const VIRTUAL_BOARD = true;
     let mobileStrokes = [];
     let mobilePendingStroke = null;
     let mobilePendingStrokeCommitted = false;
@@ -2292,6 +2302,8 @@
         document.documentElement.lang = currentLang;
 
         if (prevBtn) prevBtn.textContent = TXT.prev;
+        const graphButton = document.getElementById('openCalculatorBtn');
+        if (graphButton && TXT.graphBtn) graphButton.textContent = TXT.graphBtn;
         if (clearBtn) clearBtn.textContent = TXT.clear;
         // Relabels the hint button (and its level counter) on a language switch.
         updateHintButtonState();
@@ -2557,7 +2569,7 @@
 
             if(isPageGridVisible) renderPageGridBatch(currentPageGridBatch, false);
 
-            if (isMobileMode) {
+            if (VIRTUAL_BOARD) {
                 redrawMobileBoard();
             }
 
@@ -2820,7 +2832,7 @@
     // THIS IS THE NEW, UPDATED FUNCTION
     function handleDrawingStart(e) {
         if (isLessonFinished) return;
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             handleMobileTouchStart(e);
             return;
         }
@@ -2881,7 +2893,7 @@
       }
     }
         function handleDrawingMove(e) {
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             handleMobileTouchMove(e);
             return;
         }
@@ -2919,7 +2931,7 @@
         lastPos = pos;
     }
     function handleDrawingEnd(e) {
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             handleMobileTouchEnd(e);
             return;
         }
@@ -2988,6 +3000,9 @@
      * Returns true if a camera adjustment was needed.
      */
     function keepStrokesLeftOfCenter(rect) {
+        // Phone layout only: on a computer the board stays where it is while you write
+        // (the mouse wheel moves it), instead of sliding to the left by itself.
+        if (!isMobileMode) return false;
         if (!assistivePanningEnabled || !rect || autoPanBlockedUntilNextStroke) return false;
         const strokesToCheck = mobileStrokes.slice(autoPanStrokeBaseIndex);
         if (strokesToCheck.length === 0) return false;
@@ -3086,6 +3101,16 @@
         return false;
     }
 
+    // A mouse acts as one finger with the left button (writes) and as two fingers with
+    // the right or middle button (moves the board), so the touch code below serves both.
+    function mouseAsTouches(e, points) {
+        return {
+            type: e.type, target: e.target, currentTarget: e.currentTarget,
+            touches: points, changedTouches: points,
+            preventDefault: () => e.preventDefault(),
+        };
+    }
+
     function handleMobileTouchStart(e) {
         if (mobileMenu.classList.contains('visible')) {
             toggleMobileMenu();
@@ -3111,7 +3136,14 @@
             return;
         }
 
-        if (!e.touches || e.touches.length === 0) {
+        if (!e.touches) {
+            if (e.type !== 'mousedown') return;
+            const p = { clientX: e.clientX, clientY: e.clientY };
+            if (e.button === 0) e = mouseAsTouches(e, [p]);
+            else if (e.button === 1 || e.button === 2) { e.preventDefault(); e = mouseAsTouches(e, [p, p]); }
+            else return;
+        }
+        if (e.touches.length === 0) {
             return;
         }
 
@@ -3190,7 +3222,14 @@
     }
 
     function handleMobileTouchMove(e) {
-        if (!e.touches || e.touches.length === 0) {
+        if (!e.touches) {
+            if (e.type !== 'mousemove') return;
+            const p = { clientX: e.clientX, clientY: e.clientY };
+            if (isMobilePanning) e = mouseAsTouches(e, [p, p]);
+            else if (drawing && (e.buttons & 1)) e = mouseAsTouches(e, [p]);
+            else return;
+        }
+        if (e.touches.length === 0) {
             return;
         }
         if (isMobilePanning && e.touches.length === 2) {
@@ -3276,7 +3315,7 @@
     }
 
     function redrawMobileBoard() {
-        if (!isMobileMode) return;
+        if (!VIRTUAL_BOARD) return;
 
         const rect = canvas.getBoundingClientRect();
 
@@ -4365,7 +4404,7 @@
                     if (nextCheckBtn) { nextCheckBtn.textContent = TXT.gotIt; nextCheckBtn.disabled = false; }
                 }
                 updateColorIndicator();
-                canvas.style.pointerEvents = (isMobileMode || (isStudentInputAllowed && !isThelobookActive && !isPageGridVisible && !isReplayActive)) ? 'auto' : 'none';
+                canvas.style.pointerEvents = (VIRTUAL_BOARD || (isStudentInputAllowed && !isThelobookActive && !isPageGridVisible && !isReplayActive)) ? 'auto' : 'none';
                 if (nextCheckBtn) { nextCheckBtn.classList.remove('correct', 'incorrect'); nextCheckBtn.style.backgroundColor = ''; }
                 if (!isResize) userDrawingOccurred = false;
                 if (prevBtn) prevBtn.disabled = (index === 0 || isThelobookActive || isPageGridVisible || isReplayActive);
@@ -4394,8 +4433,8 @@
                             drawImageWithCorrectLayout(bgCtx, img, currentStageData);
                             await drawHeadlineText();
 
-                            // Cache static content for mobile panning
-                            if (isMobileMode) {
+                            // Cache static content for panning
+                            if (VIRTUAL_BOARD) {
                                 cachedStaticCanvas = document.createElement('canvas');
                                 cachedStaticCanvas.width = backgroundCanvas.width;
                                 cachedStaticCanvas.height = backgroundCanvas.height;
@@ -4411,7 +4450,7 @@
                             await drawHeadlineText();
                             setupStageContent();
 
-                            if (isMobileMode) {
+                            if (VIRTUAL_BOARD) {
                                  // Cache even if image fails (headline only)
                                  cachedStaticCanvas = document.createElement('canvas');
                                  cachedStaticCanvas.width = backgroundCanvas.width;
@@ -4424,7 +4463,7 @@
                     } else {
                         await drawHeadlineText();
                         // No caching needed here if no image? Or yes for headline.
-                        if (isMobileMode) {
+                        if (VIRTUAL_BOARD) {
                              cachedStaticCanvas = document.createElement('canvas');
                              cachedStaticCanvas.width = backgroundCanvas.width;
                              cachedStaticCanvas.height = backgroundCanvas.height;
@@ -4479,7 +4518,7 @@
                 if (replayCanvas) replayCanvas.classList.remove('fade-out');
                 isTransitioning = false;
                 document.dispatchEvent(new CustomEvent('thelo:stage', {
-                    detail: { index: currentStageIndex, type: (lessonStages[currentStageIndex] || {}).type || '' }
+                    detail: { index: currentStageIndex, type: (lessonStages[currentStageIndex] || {}).type || '', total: lessonStages.length }
                 }));
 
                 // --- NEW FIX: FORCE FOCUS BACK TO CORE APP ---
@@ -4639,7 +4678,7 @@
         if (replayCtx) replayCtx.clearRect(0, 0, replayCanvas.width / devicePixelRatio, replayCanvas.height / devicePixelRatio);
 
         // Item 3: Update cached canvas so mobile redraw doesn't wipe text
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             cachedStaticCanvas = document.createElement('canvas');
             cachedStaticCanvas.width = backgroundCanvas.width;
             cachedStaticCanvas.height = backgroundCanvas.height;
@@ -4824,6 +4863,11 @@
             const selectedButton = buttons[selectedMcqIndex];
 
             attemptsInCurrentStage++;
+            // Picks are logged like handwritten answers, so the testing dashboard shows which
+            // wrong choice students take.
+            logSolutionAttempt(correct ? 'correct' : 'incorrect', '',
+                String((mcq.choices || [])[selectedMcqIndex] ?? ''),
+                String((mcq.choices || [])[mcq.correctIndex] ?? ''), 'choice');
 
             if (correct) {
                 selectedButton.classList.remove('selected');
@@ -5479,7 +5523,7 @@
             return;
         }
         let image = null;
-        try { image = isMobileMode ? getMobileInkData(true) : canvas.toDataURL('image/png'); }
+        try { image = VIRTUAL_BOARD ? getMobileInkData(true) : canvas.toDataURL('image/png'); }
         catch (e) { console.warn('Could not capture the board for the guide', e); }
         guide.busy = true;
         renderGuide();
@@ -6257,7 +6301,7 @@ ${langLine}`;
         let base64ImageData;
         try {
           let imageDataUrl;
-          if (isMobileMode) {
+          if (VIRTUAL_BOARD) {
             if (mobileStrokes.length === 0) throw new Error("BLANK_ANSWER");
             imageDataUrl = getMobileInkData(false, 1024);
           } else {
@@ -6420,7 +6464,7 @@ ${langLine}`;
 
         try {
             let userInkBase64;
-            if (isMobileMode) {
+            if (VIRTUAL_BOARD) {
                 userInkBase64 = getMobileInkData(true);
             } else {
                 userInkBase64 = canvas.toDataURL("image/png");
@@ -6428,7 +6472,7 @@ ${langLine}`;
 
             let questionContextBase64 = null;
             if (currentStageData.image) {
-                if (isMobileMode && cachedStaticCanvas) {
+                if (VIRTUAL_BOARD && cachedStaticCanvas) {
                     questionContextBase64 = cachedStaticCanvas.toDataURL("image/png");
                 } else if (backgroundCanvas) {
                     questionContextBase64 = backgroundCanvas.toDataURL("image/png");
@@ -6771,7 +6815,7 @@ ${langLine}`;
                 // renderStageUI is called by resumeMediaState
             } else {
                 updateColorIndicator();
-                canvas.style.pointerEvents = isMobileMode ? 'auto' : 'none';
+                canvas.style.pointerEvents = VIRTUAL_BOARD ? 'auto' : 'none';
             }
 
             wasMediaPlayingBeforeThelobook = false;
@@ -6952,6 +6996,8 @@ ${langLine}`;
                 case 'b': openThelobook(); event.preventDefault(); break;
                 case 'f': openCalculator(); event.preventDefault(); break;
                 case 'e': toggleBoardEraser(); event.preventDefault(); break;
+                // H or Home: back to the start of the board after scrolling away.
+                case 'h': case 'home': resetMobileCameraView(); event.preventDefault(); break;
                 case 'a': hideOnCanvasFeedback(); event.preventDefault(); break;
                 case 'c':
                     if (isStudentInputAllowed && !isMcqActive && clearBtn && clearBtn.style.display !== 'none' && !clearBtn.disabled) {
@@ -7008,8 +7054,41 @@ ${langLine}`;
         }
     }
 
+    // On a narrow computer screen the bar's buttons (longer in Armenian and Russian) run
+    // under the centred thelo logo. Hide the logo whenever it would touch one of them.
+    function keepLogoClearOfButtons() {
+        const logo = document.getElementById('bottom-logo-container');
+        const bar = document.getElementById('bottomBar');
+        if (!logo || !bar) return;
+        logo.style.visibility = '';
+        const l = logo.getBoundingClientRect();
+        if (!l.width || !l.height) return;
+        const hit = Array.from(bar.querySelectorAll('button, #pointsDisplay, #colorIndicator')).some(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0
+                && r.right > l.left - 12 && r.left < l.right + 12
+                && r.bottom > l.top && r.top < l.bottom;
+        });
+        logo.style.visibility = hit ? 'hidden' : '';
+    }
+    function watchLogoOverlap() {
+        const bar = document.getElementById('bottomBar');
+        let queued = false;
+        const later = () => {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => { queued = false; keepLogoClearOfButtons(); });
+        };
+        window.addEventListener('resize', later);
+        if (bar && window.MutationObserver) {
+            new MutationObserver(later).observe(bar, { attributes: true, childList: true, subtree: true, characterData: true });
+        }
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+        later();
+    }
+
     function userHasInkForCheck() {
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             return mobileStrokes.some(stroke => Array.isArray(stroke.points) && stroke.points.length > 0);
         }
         if (captureCanvas) {
@@ -7032,7 +7111,7 @@ ${langLine}`;
 
     function hasSufficientInkForCheck() {
         if (!userHasInkForCheck()) return false;
-        if (isMobileMode) {
+        if (VIRTUAL_BOARD) {
             const totalPoints = mobileStrokes.reduce((total, stroke) => total + (stroke.points?.length || 0), 0);
             if (totalPoints >= 12) return true;
             const inkArea = Math.max(0, countInkPixels(canvas));
@@ -7051,7 +7130,7 @@ ${langLine}`;
     }
 
     function resetMobileCameraView() {
-        if (!isMobileMode) return;
+        if (!VIRTUAL_BOARD) return;
         stopCenterCorrection();
         mobileCameraOffset = { x: 0, y: 0 };
         redrawMobileBoard();
@@ -7130,8 +7209,28 @@ ${langLine}`;
         });
         resizeCanvases();
         addBoardDrawListeners();
+        watchLogoOverlap();
         window.addEventListener('mouseup', handleDrawingEnd);
         window.addEventListener('mouseleave', handleDrawingEnd);
+        if (canvas) {
+            // The right button moves the board, so it must not open the browser's menu.
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            // Mouse wheel or touchpad: move the endless board (Shift + wheel: sideways).
+            // Ctrl + wheel stays blocked below, as before (it would zoom the page).
+            canvas.addEventListener('wheel', (e) => {
+                if (e.ctrlKey || isLessonFinished) return;
+                e.preventDefault();
+                const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? canvas.clientHeight : 1);
+                let dx = e.deltaX * unit, dy = e.deltaY * unit;
+                if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+                stopCenterCorrection();
+                autoPanBlockedUntilNextStroke = true;
+                autoPanStrokeBaseIndex = mobileStrokes.length;
+                mobileCameraOffset.x -= dx;
+                mobileCameraOffset.y -= dy;
+                requestAnimationFrame(redrawMobileBoard);
+            }, { passive: false });
+        }
         window.addEventListener('touchend', handleDrawingEnd);
         window.addEventListener('touchcancel', handleDrawingEnd);
 
@@ -7244,24 +7343,9 @@ ${langLine}`;
 
         document.addEventListener('keydown', handleKeyDown);
 
-        window.addEventListener('beforeunload', () => {
-            const user = auth.currentUser;
-            if (user && lessonStartTime && currentStageIndex < lessonStages.length -1) {
-                const urlParams = new URLSearchParams(window.location.search);
-                const lessonFileName = urlParams.get('lessonFile');
-
-                navigator.sendBeacon('https://firestore.googleapis.com/v1/projects/physmathacademy-722b3/databases/(default)/documents/analytics_events', JSON.stringify({
-                    fields: {
-                        type: { stringValue: 'lesson_abandoned' },
-                        userId: { stringValue: user.uid },
-                        lessonId: { stringValue: lessonFileName.replace('.json', '') },
-                        lastCompletedStageIndex: { integerValue: currentStageIndex },
-                        totalStagesInLesson: { integerValue: lessonStages.length },
-                        timestamp: { timestampValue: new Date().toISOString() }
-                    }
-                }));
-            }
-        });
+        // Leaving before the end (lesson_abandoned) is recorded by diag.js on the next page.
+        // The old beacon here wrote to the database without a sign-in, which the rules
+        // refuse, so none of those ever arrived.
     }
 
     // --- CONNECTIVITY ---
@@ -7536,7 +7620,7 @@ ${langLine}`;
 
     // Text only: the board image is no longer saved (there are no tutors to review it,
     // and firestore.rules now rejects attempts that carry one).
-    async function logSolutionAttempt(status, feedback, detectedAnswer, correctAnswer) {
+    async function logSolutionAttempt(status, feedback, detectedAnswer, correctAnswer, kind) {
         const user = auth.currentUser;
         const lessonFileName = new URLSearchParams(window.location.search).get('lessonFile');
         const lessonId = lessonFileName ? lessonFileName.split('/').pop().replace('.json', '') : 'unknown';
@@ -7550,7 +7634,9 @@ ${langLine}`;
                 status: status, // strictly "correct" or "incorrect"
                 correctAnswer: String(correctAnswer),
                 detectedAnswer: detectedAnswer || '',
-                feedback: feedback || ''
+                feedback: feedback || '',
+                kind: kind || 'handwriting',          // or 'choice'
+                lessonFile: lessonFileName || ''      // so the dashboard can show the question
             });
         } catch (e) {
             console.error("Error logging solution attempt:", e);

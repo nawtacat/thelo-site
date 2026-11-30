@@ -91,7 +91,8 @@
        exists on the web is that students turned out to be fine with it. One
        gentle nudge the first time, then never again. */
     if (page === 'lesson') {
-        var STORAGE_KEY = 'thelo.web.mouseHintSeen';
+        // v2: the hint now also says how to move the board, so it shows once more.
+        var STORAGE_KEY = 'thelo.web.mouseHintSeen.v2';
         var alreadySeen = false;
         try { alreadySeen = window.localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { alreadySeen = true; }
 
@@ -100,12 +101,22 @@
                 var hint = document.createElement('div');
                 hint.id = 'thelo-mouse-hint';
 
+                // The lesson's language is in its file name (FIVE-EN/..., SEVEN-RU/...;
+                // Armenian folders have no suffix).
+                var file = new URLSearchParams(window.location.search).get('lessonFile') || '';
+                var lang = /-EN\//i.test(file) ? 'en' : (/-RU\//i.test(file) ? 'ru' : 'hy');
+                var HINT = {
+                    en: ['Hold the left mouse button to write. Scroll, or drag with the right button, to move the board.', 'Got it'],
+                    hy: ['Գրելու համար սեղմած պահիր մկնիկի ձախ կոճակը։ Գրատախտակը տեղաշարժելու համար պտտիր անիվը կամ քաշիր աջ կոճակով։', 'Պարզ է'],
+                    ru: ['Чтобы писать, держи левую кнопку мыши. Чтобы двигать доску, крути колесо или тяни правой кнопкой.', 'Понятно']
+                }[lang];
+
                 var label = document.createElement('span');
-                label.textContent = 'Hold the left mouse button to write on the board.';
+                label.textContent = HINT[0];
 
                 var dismiss = document.createElement('button');
                 dismiss.type = 'button';
-                dismiss.textContent = 'Got it';
+                dismiss.textContent = HINT[1];
 
                 hint.appendChild(label);
                 hint.appendChild(dismiss);
