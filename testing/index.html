@@ -120,6 +120,8 @@ code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; f
 .gate h2 { margin: 0 0 6px; }
 .gate form { display: grid; gap: 8px; margin-top: 12px; }
 .gate input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--card); }
+.gate .wide { width: 100%; margin-top: 12px; padding: 10px 14px; font-weight: 700; }
+.gate .or { text-align: center; margin: 14px 0 0; }
 .loading { padding: 40px; text-align: center; color: var(--muted); }
 @media (max-width: 640px) {
     header.top { position: static; }
@@ -868,9 +870,31 @@ function showGate(why) {
         return;
     }
     g.innerHTML = `<h2>Sign in</h2><p class="muted">With the staff account. If you are already signed in on thelo.ink in this browser, this page uses that.</p>
+        <button class="btn primary wide" id="google" type="button">Continue with Google</button>
+        <p class="muted small or">or with a thelo email and password</p>
         <form id="signin"><input type="email" id="em" placeholder="Email" autocomplete="username" required>
         <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
-        <button class="btn primary" type="submit">Sign in</button></form><p class="muted small" id="gateMsg"></p>`;
+        <button class="btn" type="submit">Sign in</button></form><p class="muted small" id="gateMsg"></p>`;
+    // The staff address is a Gmail address, so Google sign-in needs no thelo password.
+    // Google says the address is really yours (email_verified), which the rules require.
+    $('#google').onclick = async () => {
+        $('#gateMsg').textContent = 'Opening Google…';
+        try {
+            const provider = new fb.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            await fb.auth.signInWithPopup(fb.authInst, provider);
+            $('#gateMsg').textContent = '';
+        } catch (e) {
+            const why = {
+                'auth/operation-not-allowed': 'Google sign-in is not switched on yet. In the Firebase console: Authentication → Sign-in method → Add new provider → Google → Enable → Save.',
+                'auth/unauthorized-domain': `This site is not allowed yet. In the Firebase console: Authentication → Settings → Authorized domains → Add domain → ${location.hostname}.`,
+                'auth/popup-blocked': 'The browser blocked the Google window. Allow pop-ups for this site and press the button again.',
+                'auth/popup-closed-by-user': 'The Google window was closed before signing in.',
+                'auth/cancelled-popup-request': 'The Google window was closed before signing in.'
+            }[e && e.code];
+            $('#gateMsg').textContent = why || ('Could not sign in: ' + ((e && (e.code || e.message)) || 'unknown error'));
+        }
+    };
     $('#signin').onsubmit = async ev => {
         ev.preventDefault();
         $('#gateMsg').textContent = 'Signing in…';
