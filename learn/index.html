@@ -1912,10 +1912,12 @@
                 addPage: "Ավելացնել էջ",
                 viewDashboard: "Տեսնել առաջընթացը",
                 streakTitleNewRecord: "Նոր ռեկորդ!",
-                streakTitleExtended: "Շաբաթական շարքը երկարաձգվեց!",
-                streakBody: "Դա {streakCount} շաբաթ է անընդմեջ: Հիանալի աշխատանք:",
+                streakTitleExtended: "Շարքը երկարաձգվեց!",
+                streakBody: "{streakCount} օր անընդմեջ։ Հիանալի աշխատանք։",
+                streakTitleStarted: "Շարքդ սկսվեց!",
+                streakBodyFirst: "Օր 1 🔥 Վաղը նույնպես արա դաս, որ շարքը շարունակվի։",
                 streakConfirmBtn: "Հրաշալի է!",
-                streakFrozen: "Բաց թողած շաբաթը պահպանեց սառեցումը 🧊", streakFrozenN: "Բաց թողած {n} շաբաթը պահպանեցին սառեցումները 🧊",
+                streakFrozen: "Բաց թողած օրը պահպանեց սառեցումը 🧊", streakFrozenN: "Բաց թողած {n} օրը պահպանեցին սառեցումները 🧊",
             limitReached: "Դուք գերազանցել եք ձեր ամսական վերլուծությունների սահմանաչափը։ Խնդրում ենք փորձել կրկին հաջորդ ամիս։",
                 hint: "Հուշում",
                 guideMe: "Քայլ առ քայլ", guideTitle: "Քայլ առ քայլ՝ thelo-ի հետ", guideCheck: "Ստուգել քայլը",
@@ -1991,10 +1993,12 @@
       addPage: "Add Page",
 
       streakTitleNewRecord: "New Record!",
-      streakTitleExtended: "Weekly Streak Extended!",
-      streakBody: "That's {streakCount} weeks in a row. Amazing work!",
+      streakTitleExtended: "Streak Extended!",
+      streakBody: "That's {streakCount} days in a row. Amazing work!",
+      streakTitleStarted: "Your Streak Has Started!",
+      streakBodyFirst: "Day 1 🔥 Do a lesson tomorrow to keep it going.",
       streakConfirmBtn: "Awesome!",
-      streakFrozen: "A streak freeze covered the week you missed 🧊", streakFrozenN: "Streak freezes covered the {n} weeks you missed 🧊",
+      streakFrozen: "A streak freeze covered the day you missed 🧊", streakFrozenN: "Streak freezes covered the {n} days you missed 🧊",
       viewDashboard: "View Your Progress",
       limitReached: "You've reached your monthly handwriting check limit. Try again next month.",
       hint: "Hint",
@@ -2071,10 +2075,12 @@
       addPage: "Добавить страницу",
 
       streakTitleNewRecord: "Новый рекорд!",
-      streakTitleExtended: "Серия недель продолжается!",
-      streakBody: "Уже {streakCount} недель подряд. Здорово!",
+      streakTitleExtended: "Серия продолжается!",
+      streakBody: "Дней подряд: {streakCount}. Здорово!",
+      streakTitleStarted: "Серия началась!",
+      streakBodyFirst: "День 1 🔥 Пройди урок завтра, чтобы продолжить.",
       streakConfirmBtn: "Отлично!",
-      streakFrozen: "Заморозка спасла пропущенную неделю 🧊", streakFrozenN: "Заморозки спасли {n} пропущенные недели 🧊",
+      streakFrozen: "Заморозка спасла пропущенный день 🧊", streakFrozenN: "Заморозки спасли пропущенные дни ({n}) 🧊",
       viewDashboard: "Мой прогресс",
       limitReached: "Ты исчерпал(а) месячный лимит проверок. Попробуй в следующем месяце.",
       hint: "Подсказка",
@@ -2116,44 +2122,15 @@
 
     /* ========================================================================= */
 
-    /**
-     * Calculates the ISO 8601 week number for a given date.
-     * A week starts on Monday. This is robust against timezone issues.
-     * @param {Date} date The date to calculate the week for.
-     * @returns {string} The week identifier in "YYYY-Www" format (e.g., "2025-W26").
-     */
-    function getISOWeekIdentifier(date) {
-        // Create a new date object to avoid modifying the original
-        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-        // Set to the nearest Thursday: current date + 4 - current day number
-        // Make Sunday's day number 7
-        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-        // Get first day of year
-        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-        // Calculate full weeks to nearest Thursday
-        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-        // Pad week number with a leading zero if needed
-        const weekString = String(weekNo).padStart(2, '0');
-
-        return `${d.getUTCFullYear()}-W${weekString}`;
+    /** The student's calendar day, "2026-12-03": the streak counts these (updateDailyStreak). */
+    function localDayId(date) {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
 
-    /**
-     * Gets the week identifier for the week immediately preceding the given one.
-     * @param {string} weekId A week identifier like "2025-W26".
-     * @returns {string} The previous week's identifier, e.g., "2025-W25".
-     */
-    function getPreviousWeekIdentifier(weekId) {
-        const [year, week] = weekId.split('-W').map(Number);
-        if (week > 1) {
-            const prevWeekString = String(week - 1).padStart(2, '0');
-            return `${year}-W${prevWeekString}`;
-        } else {
-            // This is tricky: the last week of the previous year can be 52 or 53.
-            // We'll calculate it based on the last day of the previous year.
-            const lastDayOfPrevYear = new Date(year - 1, 11, 31);
-            return getISOWeekIdentifier(lastDayOfPrevYear);
-        }
+    /** Whole days from one day id to another (1 = the next day). */
+    function daysBetween(fromDayId, toDayId) {
+        const utc = (id) => { const [y, m, d] = String(id).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+        return Math.round((utc(toDayId) - utc(fromDayId)) / 86400000);
     }
 
         /* ========== DOM Elements ========== */
@@ -4646,6 +4623,9 @@
         // FULL UPDATED FUNCTION
     async function displayLessonComplete() {
       isLessonFinished = true;
+      // Resolved once the lesson, its stars and the streak are saved (end of this function).
+      let markSaved;
+      const lessonSaved = new Promise(resolve => { markSaved = resolve; });
       document.dispatchEvent(new CustomEvent('thelo:lesson-complete'));
       // The home-screen widget (phone apps): a lesson was finished today. The app adds the
       // day to what home.html last told it; home.html sends the full picture when it opens.
@@ -4657,7 +4637,12 @@
           if (userPoints > 0) patch.stars = userPoints;
           widgetBridge.updateWidget(JSON.stringify(patch));
         }
-      } catch (e) { /* the website, or an older app */ }
+        // The phone apps ask about reminders after the first finished lesson, on the home
+        // screen (home.html maybeOfferReminders), not when the app first opens.
+        if (widgetBridge && typeof widgetBridge.askNotificationPermission === 'function' && !localStorage.getItem('theloReminderAsk')) {
+          localStorage.setItem('theloReminderAsk', 'due');
+        }
+      } catch (e) { /* the website, an older app, or no storage */ }
       updateMenuFabVisibility();
       stopCenterCorrection(); // Stop any auto-panning
       isStudentInputAllowed = false;
@@ -4716,8 +4701,12 @@
           dashboardBtn.classList.add('visible');
         }
 
-        // Smooth transfer back home after a short delay
-        setTimeout(() => {
+        // Back home after a short delay, but only once the lesson, its stars and the streak
+        // are saved (home reads them as it opens, and a page that leaves early can lose a
+        // write still on its way; at most 5 s), and the student has closed the streak message.
+        setTimeout(async () => {
+            await Promise.race([lessonSaved, new Promise(resolve => setTimeout(resolve, 5000))]);
+            await streakModalClosed();
             document.body.style.transition = 'opacity 1s ease-in-out';
             document.body.style.opacity = '0';
             setTimeout(() => {
@@ -4776,12 +4765,13 @@
             });
           }
 
-          await updateWeeklyStreak();
+          await updateDailyStreak();
 
         } catch (error) {
           console.error("Error finalizing lesson completion in background:", error);
         }
       }
+      markSaved();
     }
 
     // NOTE: an older copy of showOnCanvasFeedback() and initApp() used to live here.
@@ -6009,8 +5999,16 @@ ${langLine}`;
                 .catch(e => console.warn('league join failed', e));
         }
 
-        /* ===== ADD THIS FUNCTION: The Main Streak Logic ======================== */
-    async function updateWeeklyStreak() {
+    /* ===== The streak: a lesson every day ===== */
+    /**
+     * The streak counts days with a finished lesson, by the student's own calendar (until
+     * 2026-12 it counted weeks; such a streak does not carry over). A streak freeze, bought
+     * with stars (functions/streak.js), covers one missed day: a student who comes back after
+     * missing days keeps the streak if there are enough freezes, one per day, and they are
+     * used up. thelo-students/{uid}.streakData = { currentStreak, longestStreak,
+     * lastActivityDay: "2026-12-03" }; home.html shows it and buys freezes.
+     */
+    async function updateDailyStreak() {
         const user = auth.currentUser;
         if (!user) return; // Only run for logged-in users
 
@@ -6018,75 +6016,47 @@ ${langLine}`;
 
         try {
             const doc = await userDocRef.get();
-            const streakData = doc.exists && doc.data().streakData ? doc.data().streakData : {
-                currentStreak: 0,
-                longestStreak: 0,
-                lastActivityWeek: null
-            };
+            const data = doc.exists ? doc.data() : {};
+            const old = data.streakData || {};
+            const today = localDayId(new Date());
+            const daily = typeof old.lastActivityDay === 'string';
+            const gap = daily ? daysBetween(old.lastActivityDay, today) : NaN;
+            if (gap <= 0) return;                        // today is already counted
 
-            const thisWeekId = getISOWeekIdentifier(new Date());
-
-            // Scenario A: Already completed a lesson this week
-            if (thisWeekId === streakData.lastActivityWeek) {
-                console.log("Weekly streak already secured for:", thisWeekId);
-                return;
+            const current = daily ? Number(old.currentStreak) || 0 : 0;
+            const longestBefore = daily ? Number(old.longestStreak) || 0 : 0;
+            const freezes = Number(data.streakFreezes) || 0;
+            const missed = gap - 1;                      // NaN for a first (or weekly) streak
+            let streak = 1, usedFreezes = 0;
+            if (current > 0 && missed === 0) streak = current + 1;                     // yesterday too
+            else if (current > 0 && missed >= 1 && missed <= freezes) {                // freezes cover the gap
+                usedFreezes = missed;
+                streak = current + 1;
             }
+            const longest = Math.max(longestBefore, streak);
 
-            const prevWeekId = getPreviousWeekIdentifier(thisWeekId);
-            let newStreakData = { ...streakData };
-            let showCelebration = false;
-            // Streak freezes (bought with stars, functions/streak.js): one covers one missed week.
-            const freezes = doc.exists ? Number(doc.data().streakFreezes) || 0 : 0;
-            const missedWeeks = streakData.lastActivityWeek ? weeksBetween(streakData.lastActivityWeek, thisWeekId) - 1 : 0;
-            let usedFreezes = 0;
+            // firestore.rules let the phone only lower streakFreezes.
+            const patch = { streakData: { currentStreak: streak, longestStreak: longest, lastActivityDay: today } };
+            if (usedFreezes) patch.streakFreezes = freezes - usedFreezes;
+            if (doc.exists) await userDocRef.update(patch);
+            else await userDocRef.set(patch, { merge: true });
 
-            // Scenario B: Streak Extended!
-            if (prevWeekId === streakData.lastActivityWeek) {
-                newStreakData.currentStreak += 1;
-                console.log(`Weekly streak extended to ${newStreakData.currentStreak} weeks!`);
-                showCelebration = true;
-            }
-            // Scenario B2: weeks were missed, but there are enough freezes to cover them
-            else if (missedWeeks >= 1 && missedWeeks <= freezes && streakData.currentStreak > 0) {
-                usedFreezes = missedWeeks;
-                newStreakData.currentStreak += 1;
-                console.log(`Streak kept with ${usedFreezes} freeze(s): ${newStreakData.currentStreak} weeks`);
-                showCelebration = true;
-            }
-            // Scenario C: Streak Broken, new one starts
-            else {
-                newStreakData.currentStreak = 1;
-                console.log("New weekly streak started!");
-                showCelebration = true;
-            }
-
-            // Always update the last activity and check for a new record
-            newStreakData.lastActivityWeek = thisWeekId;
-            if (newStreakData.currentStreak > newStreakData.longestStreak) {
-                newStreakData.longestStreak = newStreakData.currentStreak;
-            }
-
-            // Save to Firestore and show the modal (firestore.rules let the phone only lower streakFreezes)
-            await userDocRef.set(Object.assign({ streakData: newStreakData },
-                usedFreezes ? { streakFreezes: freezes - usedFreezes } : {}), { merge: true });
-
-            if (showCelebration) {
-                showStreakCelebrationModal(newStreakData.currentStreak, newStreakData.currentStreak === newStreakData.longestStreak && newStreakData.currentStreak > 1, usedFreezes);
-            }
-
+            showStreakCelebrationModal(streak, streak > 1 && streak > longestBefore, usedFreezes);
         } catch (error) {
-            console.error("Error updating weekly streak:", error);
+            console.error("Error updating the streak:", error);
         }
     }
 
-    /** Whole weeks from one ISO week id ("2026-W43") to another. */
-    function weeksBetween(fromWeekId, toWeekId) {
-        const monday = (id) => {
-            const [y, w] = String(id).split('-W').map(Number);
-            const jan4 = new Date(Date.UTC(y, 0, 4));
-            return Date.UTC(y, 0, 4 - (jan4.getUTCDay() || 7) + 1 + (w - 1) * 7);
-        };
-        return Math.round((monday(toWeekId) - monday(fromWeekId)) / (7 * 86400000));
+    /** Resolves when the streak message is closed (at once if it is not open). */
+    function streakModalClosed() {
+        const modal = document.getElementById('streakModal');
+        if (!modal || modal.classList.contains('modal-hidden')) return Promise.resolve();
+        return new Promise(resolve => {
+            const watch = new MutationObserver(() => {
+                if (modal.classList.contains('modal-hidden')) { watch.disconnect(); resolve(); }
+            });
+            watch.observe(modal, { attributes: true, attributeFilter: ['class'] });
+        });
     }
 
     function showStreakCelebrationModal(streakCount, isNewRecord, usedFreezes = 0) {
@@ -6097,8 +6067,8 @@ ${langLine}`;
         const confirmBtn = document.getElementById('streakModalConfirmBtn');
         const TXT = getCurrentUIText();
 
-        title.textContent = isNewRecord ? TXT.streakTitleNewRecord : TXT.streakTitleExtended;
-        body.textContent = TXT.streakBody.replace('{streakCount}', streakCount) +
+        title.textContent = streakCount <= 1 ? TXT.streakTitleStarted : isNewRecord ? TXT.streakTitleNewRecord : TXT.streakTitleExtended;
+        body.textContent = (streakCount <= 1 ? TXT.streakBodyFirst : TXT.streakBody.replace('{streakCount}', streakCount)) +
             (usedFreezes ? ' ' + (usedFreezes > 1 ? TXT.streakFrozenN : TXT.streakFrozen).replace('{n}', usedFreezes) : '');
         confirmBtn.textContent = TXT.streakConfirmBtn;
 

@@ -3023,6 +3023,8 @@ ${STREAM_LABELS[s][lang]}`;
             lang: userLang, grade: userGrade,
             name: (profileSnap.exists() && (profileSnap.data().firstName || profileSnap.data().name)) || '',
         });
+        scheduleStreakReminder();
+        maybeOfferReminders();
 
         if (loadWarnings.length) {
             console.warn('Some lesson sources could not be read:', loadWarnings);
@@ -3274,64 +3276,135 @@ ${STREAM_LABELS[s][lang]}`;
     };
 
     // ===================== STREAK AND STREAK FREEZES =====================
-    // The streak is weekly (lesson.html updateWeeklyStreak): a lesson every week keeps it.
-    // A streak freeze (functions/streak.js, bought with stars) covers one missed week; the
-    // lesson page uses them when the student comes back. Here: the badge, and a sheet to buy.
+    // The streak is daily (lesson.html updateDailyStreak): a lesson every day keeps it.
+    // A streak freeze (functions/streak.js, bought with stars) covers one missed day; the
+    // lesson page uses them when the student comes back. Here: the badge, a sheet to buy
+    // freezes, and (the phone apps) the evening reminder and the question whether to send it.
     const STREAK_TEXT = {
-        en: { title: 'Weekly streak', line: '🔥 {n} weeks in a row', how: 'Do at least one lesson every week to keep your streak going.',
-              done: '✅ This week is done.', todo: '⏳ Do a lesson this week to keep it.',
-              freeze: '🧊 A streak freeze saves your streak if you miss a week. You can hold 2.', have: 'You have {f} of 2 · ⭐ {p}',
+        en: { title: 'Daily streak', line: '🔥 {n} days in a row', line1: '🔥 1 day in a row', how: 'Do at least one lesson every day to keep your streak going.',
+              done: '✅ Today is done.', todo: '⏳ Do a lesson today to keep it.',
+              freeze: '🧊 A streak freeze saves your streak if you miss a day. You can hold 2.', have: 'You have {f} of 2 · ⭐ {p}',
               buy: 'Buy a freeze · 100 ⭐', ok: 'OK', full: 'You already have 2 freezes.', need: 'You need 100 ⭐ to buy a freeze.',
-              bought: 'Streak freeze bought 🧊' },
-        hy: { title: 'Շաբաթական շարք', line: '🔥 {n} շաբաթ անընդմեջ', how: 'Ամեն շաբաթ արա գոնե մեկ դաս, որ շարքդ չընդհատվի։',
-              done: '✅ Այս շաբաթն արված է։', todo: '⏳ Այս շաբաթ արա մեկ դաս՝ շարքը պահելու համար։',
-              freeze: '🧊 Սառեցումը պահպանում է շարքդ, եթե մի շաբաթ բաց թողնես։ Կարող ես ունենալ 2։', have: 'Ունես {f} / 2 · ⭐ {p}',
+              bought: 'Streak freeze bought 🧊',
+              remTitle: '🔥 {n}-day streak', remBody: 'Do a lesson today to keep your streak going. A few minutes is enough.',
+              rem0Title: 'thelo', rem0Body: "Time for today's maths lesson! A few minutes is enough.",
+              askTitle: 'Want a reminder?', askBody: "On days you haven't done a lesson yet, thelo can remind you in the evening, so your streak 🔥 doesn't break.",
+              askYes: 'Yes, remind me', askNo: 'Not now' },
+        hy: { title: 'Օրական շարք', line: '🔥 {n} օր անընդմեջ', how: 'Ամեն օր արա գոնե մեկ դաս, որ շարքդ չընդհատվի։',
+              done: '✅ Այսօրն արված է։', todo: '⏳ Այսօր արա մեկ դաս՝ շարքը պահելու համար։',
+              freeze: '🧊 Սառեցումը պահպանում է շարքդ, եթե մի օր բաց թողնես։ Կարող ես ունենալ 2։', have: 'Ունես {f} / 2 · ⭐ {p}',
               buy: 'Գնել սառեցում · 100 ⭐', ok: 'Լավ', full: 'Արդեն ունես 2 սառեցում։', need: 'Սառեցում գնելու համար պետք է 100 ⭐։',
-              bought: 'Սառեցումը գնված է 🧊' },
-        ru: { title: 'Серия недель', line: '🔥 Недель подряд: {n}', how: 'Проходи хотя бы один урок каждую неделю, чтобы серия не прервалась.',
-              done: '✅ Эта неделя засчитана.', todo: '⏳ Пройди урок на этой неделе, чтобы сохранить серию.',
-              freeze: '🧊 Заморозка сохранит серию, если пропустишь неделю. Можно иметь до 2.', have: 'У тебя {f} из 2 · ⭐ {p}',
+              bought: 'Սառեցումը գնված է 🧊',
+              remTitle: '🔥 {n} օր անընդմեջ', remBody: 'Արա այսօրվա դասը, որ շարքդ չընդհատվի։ Մի քանի րոպեն բավական է։',
+              rem0Title: 'thelo', rem0Body: 'Ժամանակն է այսօրվա մաթեմատիկայի դասի համար։ Մի քանի րոպեն բավական է։',
+              askTitle: 'Հիշեցնե՞լ քեզ', askBody: 'Այն օրերին, երբ դեռ դաս չես արել, thelo-ն երեկոյան կհիշեցնի, որ շարքդ 🔥 չընդհատվի։',
+              askYes: 'Այո, հիշեցրու', askNo: 'Ոչ հիմա' },
+        ru: { title: 'Серия дней', line: '🔥 Дней подряд: {n}', how: 'Проходи хотя бы один урок каждый день, чтобы серия не прервалась.',
+              done: '✅ Сегодня засчитано.', todo: '⏳ Пройди урок сегодня, чтобы сохранить серию.',
+              freeze: '🧊 Заморозка сохранит серию, если пропустишь день. Можно иметь до 2.', have: 'У тебя {f} из 2 · ⭐ {p}',
               buy: 'Купить заморозку · 100 ⭐', ok: 'Хорошо', full: 'У тебя уже 2 заморозки.', need: 'Для заморозки нужно 100 ⭐.',
-              bought: 'Заморозка куплена 🧊' },
+              bought: 'Заморозка куплена 🧊',
+              remTitle: '🔥 Серия: {n} дн.', remBody: 'Пройди урок сегодня, чтобы серия не прервалась. Хватит и нескольких минут.',
+              rem0Title: 'thelo', rem0Body: 'Время для урока математики! Хватит и нескольких минут.',
+              askTitle: 'Напоминать тебе?', askBody: 'Если урок на сегодня ещё не пройден, thelo напомнит вечером, чтобы серия 🔥 не прервалась.',
+              askYes: 'Да, напоминай', askNo: 'Не сейчас' },
     };
     const FREEZE_COST = 100, FREEZE_MAX = 2;
-    const streakInfo = { streak: 0, freezes: 0, points: 0, doneThisWeek: false };
-    /** ISO week id ("2026-W43"), as lesson.html stores it in streakData.lastActivityWeek. */
-    function isoWeekId(date) {
-        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-        const week = Math.ceil((((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1) / 7);
-        return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+    const streakInfo = { streak: 0, freezes: 0, points: 0, doneToday: false };
+    /** The phone's calendar day, "2026-12-03", as lesson.html stores it in streakData.lastActivityDay. */
+    function streakDay(date) {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
-    function weeksBetween(fromWeekId, toWeekId) {
-        const monday = (id) => {
-            const [y, w] = String(id).split('-W').map(Number);
-            const jan4 = new Date(Date.UTC(y, 0, 4));
-            return Date.UTC(y, 0, 4 - (jan4.getUTCDay() || 7) + 1 + (w - 1) * 7);
-        };
-        return Math.round((monday(toWeekId) - monday(fromWeekId)) / (7 * 86400000));
+    function daysBetween(fromDayId, toDayId) {
+        const utc = (id) => { const [y, m, d] = String(id).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+        return Math.round((utc(toDayId) - utc(fromDayId)) / 86400000);
     }
-    /** The streak as it really stands: broken (0) once more weeks were missed than freezes cover. */
+    /** The streak as it really stands: broken (0) once more days were missed than freezes cover.
+     *  A weekly streak from before 2026-12 (lastActivityWeek) does not count. */
     function renderStreak(data) {
         const sd = data.streakData || {};
-        const thisWeek = isoWeekId(new Date());
+        const today = streakDay(new Date());
         const freezes = Number(data.streakFreezes) || 0;
-        const missed = sd.lastActivityWeek ? weeksBetween(sd.lastActivityWeek, thisWeek) - 1 : 0;
+        const last = typeof sd.lastActivityDay === 'string' ? sd.lastActivityDay : null;
+        const missed = last ? daysBetween(last, today) - 1 : 0;
         Object.assign(streakInfo, {
-            streak: missed <= freezes ? (Number(sd.currentStreak) || 0) : 0,
-            freezes, points: Number(data.points) || 0, doneThisWeek: sd.lastActivityWeek === thisWeek,
+            streak: last && missed <= freezes ? (Number(sd.currentStreak) || 0) : 0,
+            freezes, points: Number(data.points) || 0, doneToday: last === today,
         });
         ui.hStreak.textContent = streakInfo.streak;
         document.getElementById('h-freezes').textContent = freezes ? `🧊${freezes}` : '';
+    }
+
+    // --- Reminders (the phone apps). The app no longer asks for notifications when it first
+    // opens: after the student's first finished lesson (lesson.html sets theloReminderAsk to
+    // "due") this screen asks in its own words, once, and only a yes brings up the phone's
+    // question (AndroidInterface.askNotificationPermission). Then one reminder at 19:00 on
+    // days without a lesson; each visit here moves it to the next such evening.
+    const REMINDER_KEY = 'theloReminderAsk';     // "due" -> "asked" (not now) or "yes"
+    const REMINDER_HOUR = 19;
+    const reminderBridge = () => {
+        const b = window.AndroidInterface;
+        return b && typeof b.askNotificationPermission === 'function' ? b : null;   // null: the website, or an older app
+    };
+    const reminderKey = () => { try { return localStorage.getItem(REMINDER_KEY); } catch (e) { return null; } };
+    /** "granted", "blocked" or "ask"; the iPhone app checks for itself when it schedules. */
+    function notificationStatus(bridge) {
+        try { return typeof bridge.notificationStatus === 'function' ? String(bridge.notificationStatus()) : 'ask'; } catch (e) { return 'ask'; }
+    }
+    function scheduleStreakReminder() {
+        const bridge = reminderBridge();
+        if (!bridge || typeof bridge.scheduleStreakReminder !== 'function') return;
+        try {
+            if (!auth.currentUser || (reminderKey() !== 'yes' && notificationStatus(bridge) !== 'granted')) {
+                bridge.scheduleStreakReminder('', '', '0');           // cancels
+                return;
+            }
+            const t = STREAK_TEXT[state.lang] || STREAK_TEXT.en;
+            const at = new Date();
+            at.setHours(REMINDER_HOUR, 0, 0, 0);
+            // Today's evening if today's lesson is still to do; otherwise tomorrow's.
+            let n = streakInfo.streak;
+            if (streakInfo.doneToday || Date.now() > at.getTime() - 60 * 1000) {
+                at.setDate(at.getDate() + 1);
+                if (!streakInfo.doneToday) n = 0;                     // today is lost; freezes may still save it
+            }
+            if (n > 0) bridge.scheduleStreakReminder(stFill(t.remTitle, { n }), t.remBody, String(at.getTime()));
+            else bridge.scheduleStreakReminder(t.rem0Title, t.rem0Body, String(at.getTime()));
+        } catch (e) {
+            console.warn('streak reminder not scheduled', e);
+        }
+    }
+    /** After the first finished lesson (and after the first-run tour), once. */
+    function maybeOfferReminders() {
+        const bridge = reminderBridge();
+        const u = auth.currentUser;
+        if (!bridge || !u || u.isAnonymous || reminderKey() !== 'due' || tutorialBusy) return;
+        if (window.TheloTutorial && !window.TheloTutorial.isFinished(u.uid)) return;
+        if (!ui.hangar.classList.contains('active') || document.getElementById('st-modal').style.display === 'flex') return;
+        try {
+            if (notificationStatus(bridge) !== 'ask') { localStorage.setItem(REMINDER_KEY, 'asked'); return; }
+            localStorage.setItem(REMINDER_KEY, 'asked');               // asked once, whatever the answer
+        } catch (e) { return; }
+        const t = STREAK_TEXT[state.lang] || STREAK_TEXT.en;
+        openSettingsDialog(t.askTitle, `<div class="streak-sheet">
+                <p class="big">🔔</p>
+                <p>${stEsc(t.askBody)}</p>
+            </div>`, t.askYes, async () => {
+            try { localStorage.setItem(REMINDER_KEY, 'yes'); } catch (e) { /* no storage */ }
+            try { bridge.askNotificationPermission(); } catch (e) { console.warn('notification permission not asked', e); }
+            scheduleStreakReminder();
+            return true;
+        });
+        document.getElementById('st-modal-cancel').textContent = t.askNo;
     }
     document.getElementById('h-streak-btn').onclick = () => {
         const t = STREAK_TEXT[state.lang] || STREAK_TEXT.en;
         const canBuy = streakInfo.freezes < FREEZE_MAX && streakInfo.points >= FREEZE_COST;
         const why = streakInfo.freezes >= FREEZE_MAX ? t.full : streakInfo.points < FREEZE_COST ? t.need : '';
         openSettingsDialog(t.title, `<div class="streak-sheet">
-                <p class="big">${stEsc(stFill(t.line, { n: streakInfo.streak }))}</p>
+                <p class="big">${stEsc(streakInfo.streak === 1 && t.line1 ? t.line1 : stFill(t.line, { n: streakInfo.streak }))}</p>
                 <p>${stEsc(t.how)}</p>
-                <p>${stEsc(streakInfo.doneThisWeek ? t.done : t.todo)}</p>
+                <p>${stEsc(streakInfo.doneToday ? t.done : t.todo)}</p>
                 <p>${stEsc(t.freeze)}</p>
                 <p>${stEsc(stFill(t.have, { f: streakInfo.freezes, p: streakInfo.points }))}${why ? `<br><span style="color:var(--slate-500)">${stEsc(why)}</span>` : ''}</p>
             </div>`, canBuy ? t.buy : t.ok, async () => {
@@ -3458,6 +3531,11 @@ ${STREAM_LABELS[s][lang]}`;
             await updateDoc(userDocRef, { lastLogout: serverTimestamp() }).catch(console.error);
         }
         pushWidget({ signedIn: false });
+        try {
+            const b = window.AndroidInterface;
+            if (b && typeof b.scheduleStreakReminder === 'function') b.scheduleStreakReminder('', '', '0');
+            if (b && typeof b.scheduleLeagueReminder === 'function') b.scheduleLeagueReminder('', '', '0');
+        } catch (e) { /* the website, or an older app */ }
         await signOut(auth);
         window.location.reload();
     };
@@ -3546,7 +3624,7 @@ ${STREAM_LABELS[s][lang]}`;
                 lessonUrl: `/learn/?lessonFile=${encodeURIComponent(tour.lessonFile(info.grade, info.lang))}&tutorial=1`,
             },
         }).catch(e => console.warn('The tutorial stopped:', e))
-          .finally(() => { tutorialBusy = false; });
+          .finally(() => { tutorialBusy = false; maybeOfferReminders(); });
     }
 
     document.getElementById('p-tutorial-btn').onclick = () => {
