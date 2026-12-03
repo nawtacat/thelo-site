@@ -2427,11 +2427,8 @@
         let TXT = getCurrentUIText();
         lessonStages = lessonStagesRoot.stages;
 
-            // FIX: Show the welcome message after a brief delay to prevent a font race condition.
-            // The 'await ensureHeadlineFontsLoaded()' call has been removed.
-            setTimeout(() => {
-                showOnCanvasFeedback(TXT.welcome);
-            }, 100); // 100ms delay is enough for the browser to settle.
+            // "Tap anywhere to begin", once the message layer exists (see showWelcomeWhenReady).
+            setTimeout(showWelcomeWhenReady, 100);
 
         sessionPoints = 0;
         updatePointsDisplay();
@@ -2574,6 +2571,12 @@
             }
 
             setupContexts();
+
+            // Setting a canvas's size wipes it, so the start screen's "Tap anywhere to
+            // begin" vanished whenever the app's window settled its size while opening.
+            if (lastFeedbackDetails && isAwaitingLessonStart() && !isTransitioning) {
+                showOnCanvasFeedback(getCurrentUIText().welcome);
+            }
         }, 150);
     }
           function setupContexts() {
@@ -3082,6 +3085,20 @@
             && currentStageIndex === -1
             && Array.isArray(lessonStages)
             && lessonStages.length > 0;
+    }
+
+    /**
+     * Shows "Tap anywhere to begin" on the start screen. The message layer is set up by
+     * resizeCanvases 150 ms after the page opens; a lesson that loaded sooner used to
+     * draw nothing, and the student saw an empty grid with no instruction. So wait for it.
+     */
+    function showWelcomeWhenReady(tries = 0) {
+        if (isLessonFinished || isTransitioning || currentStageIndex !== -1) return;
+        if (!isLessonLoading && feedbackCtx && feedbackCanvas.width > 1 && lessonStages.length > 0) {
+            showOnCanvasFeedback(getCurrentUIText().welcome);
+        } else if (tries < 60) {
+            setTimeout(() => showWelcomeWhenReady(tries + 1), 100);
+        }
     }
 
     /**
@@ -5751,7 +5768,13 @@ ${langLine}`;
         if (canvas) canvas.style.opacity = '0';
         if (feedbackCanvas) {
             feedbackCanvas.style.pointerEvents = isLessonFinished ? 'none' : 'auto';
-            feedbackCanvas.onclick = isLessonFinished ? null : () => hideOnCanvasFeedback();
+            // This layer lies over the board, so on the start screen the student's tap on
+            // "Tap anywhere to begin" lands here. It used to only hide the message: the
+            // student saw an empty board and had to tap a second time. Now it starts.
+            feedbackCanvas.onclick = isLessonFinished ? null : () => {
+                if (isAwaitingLessonStart()) handleNextCheckClick();
+                else hideOnCanvasFeedback();
+            };
         }
         // -------------------------------------------------
 
