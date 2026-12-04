@@ -1349,7 +1349,7 @@
 <script type="module">
     window.__homeModuleStarted = true;
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential, deleteUser, sendEmailVerification } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, getDocs, query, orderBy, where, addDoc, serverTimestamp, onSnapshot, increment, writeBatch, deleteDoc, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
 
@@ -1738,7 +1738,6 @@ ${STREAM_LABELS[s][lang]}`;
             await addDoc(collection(db, "analytics_events"), {
                 type: "new_signup",
                 userId: cred.user.uid,
-                email: cred.user.email,
                 role: state.role,
                 grade: state.grade,
                 stream: state.stream || null,
@@ -2346,7 +2345,8 @@ ${STREAM_LABELS[s][lang]}`;
         document.getElementById('toast-msg').textContent = msg;
         t.className = isError ? 'error' : '';
         t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 3000);
+        // Long messages (such as a failed account deletion) stay long enough to read.
+        setTimeout(() => t.classList.remove('show'), Math.max(3000, Math.min(10000, String(msg).length * 70)));
     }
 
     /**
@@ -3561,22 +3561,17 @@ ${STREAM_LABELS[s][lang]}`;
 
         try {
             // deleteAccount (Cloud Function) erases everything that belongs to the student --
-            // progress, mistakes, answer log, analytics, test attempts, reports -- and the
-            // sign-in. If it is not deployed yet, fall back to deleting the profile and sign-in.
-            let erased = false;
+            // progress, mistakes, answer log and pictures, analytics, test attempts, reports,
+            // league places -- and then the sign-in. There is deliberately no fallback that
+            // deletes only the profile: that would leave the rest behind while the student
+            // believes it is gone. If the call fails, nothing is deleted and they can retry.
             try {
                 await httpsCallable(functions, 'deleteAccount')({});
-                erased = true;
             } catch (e) {
                 if (e && /requires-recent-login/.test(e.message || '')) throw Object.assign(new Error(e.message), { code: 'auth/requires-recent-login' });
-                console.warn('deleteAccount unavailable, deleting the profile only', e);
+                throw Object.assign(new Error(e && e.message || 'deleteAccount failed'), { code: 'thelo/delete-failed' });
             }
-            if (erased) {
-                await signOut(auth).catch(() => {});
-            } else {
-                await deleteDoc(doc(db, 'thelo-students', user.uid));
-                await deleteUser(user);
-            }
+            await signOut(auth).catch(() => {});
             window.location.reload();
         } catch (err) {
             console.error(err);
@@ -3585,8 +3580,13 @@ ${STREAM_LABELS[s][lang]}`;
                 hy: "Խնդրում ենք դուրս գալ և նորից մուտք գործել՝ հաշիվը ջնջելու համար:",
                 ru: "Чтобы удалить аккаунт, выйди и войди снова.",
             });
+            const failedMsg = tr({
+                en: "Your account could not be deleted, and nothing was removed. Check your connection and try again. If it keeps failing, write to thelo.math.admin@gmail.com.",
+                hy: "Չհաջողվեց ջնջել հաշիվը, և ոչինչ չի ջնջվել։ Ստուգիր համացանցը և նորից փորձիր։ Եթե չստացվի, գրիր thelo.math.admin@gmail.com հասցեին։",
+                ru: "Не удалось удалить аккаунт, ничего не удалено. Проверь интернет и попробуй снова. Если не получается, напиши на thelo.math.admin@gmail.com.",
+            });
             if (err.code === 'auth/requires-recent-login') showToast(reauthMsg, true);
-            else showToast(err.message || "Error", true);
+            else showToast(failedMsg, true);
         }
     };
 
