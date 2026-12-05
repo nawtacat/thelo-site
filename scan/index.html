@@ -531,11 +531,11 @@ body.pad-fullscreen #btn-fs-exit { display: flex; }
 <script>
 window.addEventListener('DOMContentLoaded', () => {
 /* =====================================================================
-   Thelo — Scan tab
+   thelo — Scan tab
    ---------------------------------------------------------------------
-   Flow:  photo -> solveScannedProblem (new callable) -> solution ->
-          1-3 generated practice problems -> analyzeMathDrawing (EXISTING
-          callable, unchanged) checks each handwritten answer.
+   Flow:  photo -> solveScannedProblem (Claude Sonnet) -> solution ->
+          1-3 generated practice problems -> checkAnswer checks each
+          handwritten answer.
 
    This page is bundled at file:///android_asset/scan.html, so its origin is
    "null". Remote assets must be ABSOLUTE https URLs; bundled fonts stay
@@ -615,6 +615,7 @@ const TXT = {
         needInk: "Write your answer on the pad first.",
         noProblem: "No maths problem found in that photo. Try again with better light.",
         failed: "Could not read that. Try a clearer photo.",
+        scanCap: "You have used today's 40 scans. Come back tomorrow!",
         offline: "You appear to be offline. Connect and try again.",
         signIn: "Please sign in from the home tab first.",
         summary: (a, b) => `You solved ${a} of ${b} practice problems.`,
@@ -649,6 +650,7 @@ const TXT = {
         needInk: "Նախ գրեք ձեր պատասխանը։",
         noProblem: "Այս լուսանկարում խնդիր չգտնվեց։ Փորձեք ավելի լավ լուսավորությամբ։",
         failed: "Չհաջողվեց կարդալ։ Փորձեք ավելի հստակ լուսանկար։",
+        scanCap: "Այսօրվա 40 սկանն արդեն օգտագործված է։ Փորձեք վաղը։",
         offline: "Կապ չկա։ Միացեք ինտերնետին և փորձեք կրկին։",
         signIn: "Նախ մուտք գործեք գլխավոր էջից։",
         summary: (a, b) => `Դուք լուծեցիք ${b}-ից ${a} խնդիր։`,
@@ -683,6 +685,7 @@ const TXT = {
         needInk: "Сначала напиши ответ на доске.",
         noProblem: "На фото не нашлось математической задачи. Попробуй ещё раз при хорошем свете.",
         failed: "Не получилось прочитать. Попробуй сделать фото чётче.",
+        scanCap: "Сегодняшние 40 сканов закончились. Попробуй завтра!",
         offline: "Похоже, нет интернета. Подключись и попробуй снова.",
         signIn: "Сначала войди в аккаунт на главной.",
         summary: (a, b) => `Решено задач: ${a} из ${b}.`,
@@ -841,7 +844,8 @@ document.getElementById('btn-solve').onclick = async () => {
 
     show('solving');
     try {
-        const solveScannedProblem = fns.httpsCallable('solveScannedProblem');
+        // Sonnet takes 10-30 s on a photo; the default wait is 70 s, the function's own limit 120.
+        const solveScannedProblem = fns.httpsCallable('solveScannedProblem', { timeout: 120000 });
         const res = await solveScannedProblem({
             imageBase64: capturedBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, ''),
             language: lang
@@ -864,6 +868,7 @@ document.getElementById('btn-solve').onclick = async () => {
         console.error('solveScannedProblem failed:', err);
         const msg = err.code === 'functions/unauthenticated' ? T.signIn
                   : err.code === 'functions/not-found' ? 'solveScannedProblem is not deployed yet.'
+                  : err.code === 'functions/resource-exhausted' ? T.scanCap
                   : T.failed;
         notice('capture-error', msg, 'wrong');
         show('capture');
@@ -999,32 +1004,15 @@ async function checkAnswer() {
     clearNotice('practice-feedback');
 
     try {
-        // checkAnswer (scan codebase) replaces analyzeMathDrawing for checking answers:
-// the old one compared only the first plain number of each answer, so "x² + 4",
-// "−6", lists and Yes/No were marked wrong even when right. If checkAnswer is not
-// deployed yet, or fails, fall back to the old checker so a check never just breaks.
-        const image = padImageBase64();
-        let res;
-        try {
-            res = await fns.httpsCallable('checkAnswer')({
-                imageBase64: image,
-                problemText: p.problemText,
-                correctAnswer: p.correctAnswer,
-                solutionSteps: p.solutionSteps,
-                language: lang
-            });
-        } catch (err) {
-            console.warn('checkAnswer unavailable, using analyzeMathDrawing', err);
-            res = await fns.httpsCallable('analyzeMathDrawing')({
-                userImage: image,
-                questionImage: null,
-                problemText: p.problemText,
-                correctAnswer: p.correctAnswer,
-                solutionSteps: p.solutionSteps,
-                customInstructions: 'The student is solving a practice problem generated from a scanned question. Judge only whether their final answer is mathematically correct; be encouraging and specific about any mistake.',
-                language: lang
-            });
-        }
+        // checkAnswer checks the answer. Until 2026-12-05 a failed call fell back to
+        // analyzeMathDrawing (Gemini); now the error is shown instead.
+        const res = await fns.httpsCallable('checkAnswer')({
+            imageBase64: padImageBase64(),
+            problemText: p.problemText,
+            correctAnswer: p.correctAnswer,
+            solutionSteps: p.solutionSteps,
+            language: lang
+        });
         const { status, feedback } = res.data || {};
 
         if (status === 'correct') {
@@ -1042,7 +1030,7 @@ async function checkAnswer() {
             btn.querySelector('span').textContent = T.check;
         }
     } catch (err) {
-        console.error('analyzeMathDrawing failed:', err);
+        console.error('checkAnswer failed:', err);
         notice('practice-feedback', T.failed, 'wrong');
         btn.disabled = false;
         btn.querySelector('span').textContent = T.check;

@@ -5691,61 +5691,6 @@
         }
     }
 
-    /**
-     * Turn a bare right/wrong instruction into one that asks for a DIAGNOSIS.
-     *
-     * analyzeMathDrawing already returns a `feedback` string and already accepts
-     * `customInstructions`, so naming the student's actual mistake needs no
-     * backend change at all -- we just have to ask for it. Previously the model
-     * was only told how to decide correct vs incorrect, so `feedback` came back
-     * as a verdict ("Incorrect, try again") and the student learned nothing.
-     *
-     * Two rules matter here:
-     *  - Never leak the correct answer on a wrong attempt. The student stays on
-     *    the same stage and retries; handing over the answer removes the point.
-     *  - Keep it short. showOnCanvasFeedback shrinks the font as the string
-     *    grows, so anything past ~140 chars renders small on a phone.
-     */
-    function buildDiagnosticInstructions({ task, correctAnswer, solutionSteps }) {
-        const langLine = {
-            hy: 'Write the feedback in ARMENIAN (hy). Use simple language a school student reads easily.',
-            ru: 'Write the feedback in RUSSIAN (ru), addressing the student as «ты». Use simple language a school student reads easily.',
-        }[currentLang] || 'Write the feedback in ENGLISH. Use simple language a school student reads easily.';
-
-        const core = `${task}
-
---- FEEDBACK REQUIREMENTS ---
-The \`feedback\` field is shown directly to the student on their whiteboard.
-
-If the work is CORRECT: give one short line of confirmation, naming what they did well.
-
-If the work is INCORRECT, act as their teacher, not as a grader:
-  1. Look at what they actually wrote and identify the SPECIFIC step where
-     their reasoning broke down.
-  2. Name that mistake in plain words -- e.g. "you took the sign from the
-     smaller number" or "you added the denominators instead of finding a
-     common one", NOT "that is incorrect".
-  3. Point them at the next thing to try.
-  4. NEVER state the correct answer, and never give the full worked solution.
-     They stay on this problem and try again.
-  5. If their handwriting is genuinely unreadable, say so plainly instead of
-     guessing at a mistake they may not have made.
-
-Keep \`feedback\` under 140 characters. One or two sentences. No preamble,
-no "Great try!" filler, no markdown, no LaTeX.
-${langLine}`;
-
-        // Only the two reference lines are conditional; the block above is fixed.
-        const extras = [];
-        if (solutionSteps) {
-            extras.push(`Reference solution (for YOUR reasoning only -- do not quote it): ${solutionSteps}`);
-        }
-        if (correctAnswer !== undefined && correctAnswer !== null && String(correctAnswer) !== '') {
-            extras.push(`The correct answer is ${correctAnswer}. Do NOT reveal it in the feedback.`);
-        }
-
-        return extras.length ? `${core}\n\n${extras.join('\n')}` : core;
-    }
 
     function showOnCanvasFeedback(message, type = 'info') {
         if (!feedbackCtx) return;
@@ -6268,18 +6213,11 @@ ${langLine}`;
     function releaseCanvas(c) {
         if (c && c !== canvas && c !== backgroundCanvas && c !== cachedStaticCanvas) { c.width = 0; c.height = 0; }
     }
-    // checkAnswer (scan codebase) replaces analyzeMathDrawing for checking answers:
-// the old one compared only the first plain number of each answer, so "x² + 4",
-// "−6", lists and Yes/No were marked wrong even when right. If checkAnswer is not
-// deployed yet, or fails, fall back to the old checker so a check never just breaks.
-    async function callAnswerChecker(data, legacyPayload) {
-        try {
-            return await firebase.functions().httpsCallable('checkAnswer')(data);
-        } catch (err) {
-            if (err && ['functions/unauthenticated', 'functions/resource-exhausted'].includes(err.code)) throw err;
-            console.warn('checkAnswer unavailable, using analyzeMathDrawing', err);
-            return firebase.functions().httpsCallable('analyzeMathDrawing')(legacyPayload);
-        }
+    // checkAnswer (scan codebase) checks every written answer. Until 2026-12-05 a failed
+    // call fell back to analyzeMathDrawing (Gemini); now the error is shown instead, so
+    // no student's board goes to Gemini.
+    async function callAnswerChecker(data) {
+        return firebase.functions().httpsCallable('checkAnswer')(data);
     }
 
     async function checkHandwritingAnswer() {
@@ -6346,18 +6284,6 @@ ${langLine}`;
           }
         }
 
-        const payload = {
-          imageBase64: base64ImageData,
-          problemText: currentStageData.problemText || "The user is writing a number to answer a question.",
-          correctAnswer: String(currentStageData.correctAnswerOcr),
-          customInstructions: buildDiagnosticInstructions({
-            task: `Analyze the user's handwritten number. The work is 'correct' ONLY IF the number in the image is clearly identifiable and matches the correct answer: ${currentStageData.correctAnswerOcr}. Otherwise, it is 'incorrect'.`,
-            correctAnswer: currentStageData.correctAnswerOcr,
-            solutionSteps: currentStageData.solutionSteps || currentStageData.solutionStepsEnglish || ''
-          }),
-          language: currentLang,
-          handwritingOnly: true
-        };
 
         try {
           const expected = String(currentStageData.correctAnswerOcr ?? currentStageData.correctAnswer ?? '');
@@ -6368,7 +6294,7 @@ ${langLine}`;
             solutionSteps: currentStageData.solutionSteps || currentStageData.solutionStepsEnglish || '',
             note: currentStageData.customInstructions || '',
             language: currentLang
-          }, payload);
+          });
           const { status, feedback, detectedAnswer } = result.data;
 
             logSolutionAttempt(status, feedback, detectedAnswer, expected, 'handwriting', base64ImageData);
@@ -6400,7 +6326,7 @@ ${langLine}`;
             }, 1500); // Increased delay to 1.5 seconds
           }
         } catch (error) {
-          console.error("Function call to analyzeMathDrawing failed:", error);
+          console.error("checkAnswer failed:", error);
           addChatMessage('AI', formatAIMessage('apiErrorGeneral', { errorMessage: error.message }));
           playRandomFeedback('disapprove');
           nextCheckBtn.disabled = false;
@@ -6489,19 +6415,6 @@ ${langLine}`;
                 }
             }
 
-            const payload = {
-                userImage: userInkBase64,
-                questionImage: questionContextBase64,
-                problemText: currentStageData.problemText || "",
-                correctAnswer: currentStageData.correctAnswer || "",
-                solutionSteps: currentStageData.solutionSteps || "",
-                customInstructions: buildDiagnosticInstructions({
-                    task: currentStageData.customInstructions || "",
-                    correctAnswer: currentStageData.correctAnswer,
-                    solutionSteps: currentStageData.solutionSteps || ""
-                }),
-                language: currentLang
-            };
 
             if (!hasSufficientInkForCheck()) {
                 addChatMessage('AI', formatAIMessage('drawActivityWarning'));
@@ -6519,7 +6432,7 @@ ${langLine}`;
                 solutionSteps: currentStageData.solutionSteps || '',
                 note: currentStageData.customInstructions || '',
                 language: currentLang
-            }, payload);
+            });
             const { status, feedback, detectedAnswer } = result.data;
 
             logSolutionAttempt(status, feedback, detectedAnswer, currentStageData.correctAnswer, 'handwriting', userInkBase64);
