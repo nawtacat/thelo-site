@@ -1534,7 +1534,9 @@
            display: flex;
            flex-direction: column;
             align-items: flex-start;
-           justify-content: center;
+           /* flex-start, not center: centred items that overflow spill past the TOP, where
+              scrolling cannot reach them -- testers could not reach Check (2026-12-06). */
+           justify-content: flex-start;
            gap: 0;
            opacity: 0;
            visibility: hidden;
@@ -1548,8 +1550,11 @@
               openMenuFromFab() sets an exact max-height from the space above the
               handle; this is the fallback for the centred (long-press) position. */
            max-height: calc(100vh - 24px);
+           max-height: calc(100dvh - 24px);
            overflow-y: auto;
            overscroll-behavior: contain;
+           touch-action: pan-y;
+           -webkit-overflow-scrolling: touch;
        }
 
        #mobileMenu.visible {
@@ -1562,6 +1567,7 @@
        .mobile-menu-btn.locked { opacity: 0.38; }
 
        .mobile-menu-btn {
+           flex-shrink: 0;
            font-family: inherit;
            /* Trimmed from 17px/14px-20px when Hint became the 6th row: six items at
               the old size ran past the top of the screen on shorter phones. */
@@ -1597,6 +1603,105 @@
        .mobile-menu-btn:nth-last-child(2) {
            border-bottom: none;
        }
+       /* More of the menu below: fade its bottom edge (updateMenuScrollHint). */
+       #mobileMenu.more-below {
+           -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+           mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+       }
+
+       /* Beside the eraser: clean space (page turn) and the typing box. */
+       .board-tool-btn {
+           width: 44px; height: 44px;
+           border-radius: 12px;
+           border: 1px solid rgba(0,0,0,0.08);
+           background: rgba(255,255,255,0.88);
+           backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+           color: var(--thelo-text, #111827);
+           align-items: center; justify-content: center;
+           padding: 0;
+           cursor: pointer;
+           box-shadow: 0 4px 12px rgba(0,0,0,0.10);
+           touch-action: manipulation;
+           -webkit-tap-highlight-color: transparent;
+           z-index: 21;
+       }
+       .board-tool-btn:active { transform: scale(0.94); }
+       #typeToggleBtn.active { background: var(--thelo-blue, #2563EB); color: #fff; border-color: transparent; }
+
+       /* The typing box. At the top of the screen, where the phone's keyboard never covers it. */
+       #typeBar {
+           position: fixed;
+           top: calc(8px + env(safe-area-inset-top, 0px));
+           left: 50%;
+           transform: translate(-50%, -8px);
+           width: min(620px, calc(100vw - 24px));
+           box-sizing: border-box;
+           z-index: 1950;
+           display: flex; flex-direction: column; gap: 6px;
+           padding: 8px;
+           border-radius: 16px;
+           background: rgba(255,255,255,0.97);
+           backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+           border: 1px solid rgba(15,23,42,0.08);
+           box-shadow: 0 12px 32px rgba(15,23,42,0.22);
+           opacity: 0; visibility: hidden; pointer-events: none;
+           transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+           touch-action: manipulation;
+       }
+       #typeBar.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); transition-delay: 0s; }
+       #typeBar .tb-row { display: flex; gap: 6px; align-items: center; }
+       #typeInput {
+           flex: 1; min-width: 0; height: 40px; box-sizing: border-box;
+           border: 2px solid #cbd5e1; border-radius: 12px;
+           padding: 0 12px;
+           font-family: 'Manrope', 'Montserrat Arm', system-ui, sans-serif;
+           font-size: 18px; font-weight: 600;
+           color: var(--thelo-text, #111827); background: #fff;
+           outline: none;
+           -webkit-user-select: text; user-select: text;
+       }
+       #typeInput:focus { border-color: var(--thelo-blue, #2563EB); }
+       #typeCheckBtn {
+           height: 40px; border: none; border-radius: 12px; padding: 0 16px;
+           background: var(--btn-green, #16a34a); color: #fff;
+           font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer;
+       }
+       #typeCheckBtn:disabled { background: #cbd5e1; cursor: default; }
+       #typeCloseBtn { width: 34px; height: 40px; border: none; background: none; font-size: 26px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 0; }
+       #typeBar .tb-keys { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+       #typeBar .tb-keys::-webkit-scrollbar { display: none; }
+       #typeBar .tb-keys button {
+           flex-shrink: 0; min-width: 40px; height: 34px; padding: 0 8px;
+           border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc;
+           font-family: 'Manrope', system-ui, sans-serif; font-size: 17px; font-weight: 600; color: #1e293b;
+           cursor: pointer;
+       }
+       #typeBar .tb-keys button:active { background: #e2e8f0; }
+
+       /* Back to the question / zoom level. Below the typing box while that is open. */
+       #boardHomeChip {
+           position: fixed;
+           top: calc(14px + env(safe-area-inset-top, 0px));
+           right: calc(14px + env(safe-area-inset-right, 0px));
+           z-index: 1900;
+           display: inline-flex; align-items: center; gap: 6px;
+           height: 36px; padding: 0 12px;
+           border-radius: 999px;
+           border: 1px solid rgba(0,0,0,0.08);
+           background: rgba(255,255,255,0.92);
+           backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+           color: var(--thelo-text, #111827);
+           font-family: 'Manrope', system-ui, sans-serif; font-size: 13px; font-weight: 800;
+           box-shadow: 0 6px 18px rgba(0,0,0,0.14);
+           cursor: pointer;
+           touch-action: manipulation;
+       }
+       #boardHomeChip.hidden { display: none; }
+       #boardHomeChip .bh-zoom:empty { display: none; }
+       body.type-open #boardHomeChip { top: calc(var(--type-bar-h, 100px) + 8px); }
+       /* A check's message covers the board (showOnCanvasFeedback); tapping it brings these back. */
+       body.feedback-showing #typeBar.open { opacity: 0; visibility: hidden; pointer-events: none; }
+       body.feedback-showing #boardHomeChip { display: none; }
     </style>
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/assets/thelo-web.css">
@@ -1652,10 +1757,18 @@
         </div>
 
         <div id="bottomBar">
-            <div style="display: flex; align-items: center; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
                 <div id="colorIndicator"></div>
                 <div id="pointsDisplay"></div>
                 <button id="boardEraserBtn" class="control-btn" aria-label="Toggle Eraser" style="display: none;"></button>
+                <!-- Clean space now (the board also turns the page by itself when it is full). -->
+                <button id="pageTurnBtn" class="board-tool-btn" type="button" style="display: none;" aria-label="More space">
+                    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.5 6.5l5.5 5.5 5.5-5.5M6.5 12.5l5.5 5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <!-- Type the answer instead of writing it (#typeBar). -->
+                <button id="typeToggleBtn" class="board-tool-btn" type="button" style="display: none;" aria-label="Type the answer">
+                    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M17.5 10h.01M7.5 14h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                </button>
             </div>
             <div id="actionButtons">
                 <button id="prevBtn" class="control-btn"></button>
@@ -1684,11 +1797,45 @@
             <button id="mobileCheckBtn" class="mobile-menu-btn" style="color: var(--btn-green);">Check</button>
             <button id="mobileHintBtn" class="mobile-menu-btn" style="color: var(--btn-violet); display: none;">Hint</button>
             <button id="mobileGuideBtn" class="mobile-menu-btn" style="color: var(--btn-teal); display: none;">Step by step</button>
+            <button id="mobileTypeBtn" class="mobile-menu-btn" style="color: var(--thelo-blue); display: none;">⌨ Type the answer</button>
             <button id="mobileNextBtn" class="mobile-menu-btn" style="color: var(--thelo-blue);">Next Stage</button>
             <button id="mobileEraseBtn" class="mobile-menu-btn" style="color: var(--btn-red);">Erase</button>
             <button id="mobilePrevBtn" class="mobile-menu-btn" style="color: var(--thelo-text-light);">Previous Stage</button>
             <button id="mobileFinishBtn" class="mobile-menu-btn" style="color: var(--btn-red); font-weight: 800;">Finish Lesson</button>
         </div>
+
+        <!-- Typed answers (2026-12-06): a box at the top of the board, opened by the keyboard
+             button or the menu. At the top, the phone's keyboard never covers it. -->
+        <div id="typeBar" aria-hidden="true">
+            <div class="tb-row">
+                <input id="typeInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="120">
+                <button id="typeCheckBtn" type="button" disabled>Check</button>
+                <button id="typeCloseBtn" type="button" aria-label="Close">×</button>
+            </div>
+            <div class="tb-keys">
+                <button type="button" data-ins="x">x</button>
+                <button type="button" data-ins="²">□²</button>
+                <button type="button" data-ins="³">□³</button>
+                <button type="button" data-ins="^">□ⁿ</button>
+                <button type="button" data-ins="√()" data-back="1">√</button>
+                <button type="button" data-ins="π">π</button>
+                <button type="button" data-ins="/">/</button>
+                <button type="button" data-ins="(">(</button>
+                <button type="button" data-ins=")">)</button>
+                <button type="button" data-ins="-">−</button>
+                <button type="button" data-ins="·">·</button>
+                <button type="button" data-ins="=">=</button>
+                <button type="button" data-ins="≤">≤</button>
+                <button type="button" data-ins="≥">≥</button>
+                <button type="button" data-ins="°">°</button>
+            </div>
+        </div>
+
+        <!-- Shown once the board has moved or zoomed: back to the question at 100%. -->
+        <button id="boardHomeChip" class="hidden" type="button" aria-label="Back to the question">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="bh-zoom"></span>
+        </button>
     </div>
 
 </div>
@@ -1921,7 +2068,9 @@
             limitReached: "Դուք գերազանցել եք ձեր ամսական վերլուծությունների սահմանաչափը։ Խնդրում ենք փորձել կրկին հաջորդ ամիս։",
                 hint: "Հուշում",
                 guideMe: "Քայլ առ քայլ", guideTitle: "Քայլ առ քայլ՝ thelo-ի հետ", guideCheck: "Ստուգել քայլը",
-                guideThinking: "Մտածում եմ…", guideStep: "Քայլ {n}", guideNeedInk: "Նախ գրիր այս քայլը գրատախտակին։",
+                guideThinking: "Մտածում եմ…", guideStep: "Քայլ {n}", guideNeedInk: "Նախ գրիր կամ մուտքագրիր այս քայլը։",
+                typeAnswer: "Մուտքագրել պատասխանը", typePlaceholder: "Մուտքագրիր պատասխանը, օր.՝ x^2 + 3", typeStepPlaceholder: "Մուտքագրիր այս քայլը",
+                typeClose: "Փակել", moreSpace: "Մաքուր տեղ", boardHome: "Վերադառնալ խնդրին",
                 guideFail: "Չստացվեց կապվել։ Փորձիր նորից։", guideDone: "Լուծեցիր։ Կեցցե՛ս 🎉",
                 hintThinking: "Մտածում եմ...",
                 hintLevelLabel: "Հուշում {level}/3",
@@ -2003,7 +2152,9 @@
       limitReached: "You've reached your monthly handwriting check limit. Try again next month.",
       hint: "Hint",
       guideMe: "Step by step", guideTitle: "Step by step with thelo", guideCheck: "Check this step",
-      guideThinking: "Thinking…", guideStep: "Step {n}", guideNeedInk: "Write this step on the board first.",
+      guideThinking: "Thinking…", guideStep: "Step {n}", guideNeedInk: "Write or type this step first.",
+      typeAnswer: "Type the answer", typePlaceholder: "Type your answer, e.g. x^2 + 3", typeStepPlaceholder: "Type this step",
+      typeClose: "Close", moreSpace: "More space", boardHome: "Back to the question",
       guideFail: "Couldn't reach thelo. Try again.", guideDone: "You solved it! 🎉",
       hintThinking: "Thinking...",
       hintLevelLabel: "Hint {level}/3",
@@ -2085,7 +2236,9 @@
       limitReached: "Ты исчерпал(а) месячный лимит проверок. Попробуй в следующем месяце.",
       hint: "Подсказка",
       guideMe: "Шаг за шагом", guideTitle: "Шаг за шагом с thelo", guideCheck: "Проверить шаг",
-      guideThinking: "Думаю…", guideStep: "Шаг {n}", guideNeedInk: "Сначала напиши этот шаг на доске.",
+      guideThinking: "Думаю…", guideStep: "Шаг {n}", guideNeedInk: "Сначала напиши или напечатай этот шаг.",
+      typeAnswer: "Напечатать ответ", typePlaceholder: "Напечатай ответ, напр. x^2 + 3", typeStepPlaceholder: "Напечатай этот шаг",
+      typeClose: "Закрыть", moreSpace: "Чистое место", boardHome: "Назад к задаче",
       guideFail: "Не удалось связаться с thelo. Попробуй ещё раз.", guideDone: "Ты решил(а)! 🎉",
       hintThinking: "Думаю...",
       hintLevelLabel: "Подсказка {level}/3",
@@ -2110,14 +2263,17 @@
     let mobileStrokes = [];
     let mobilePendingStroke = null;
     let mobilePendingStrokeCommitted = false;
-    let autoPanStrokeBaseIndex = 0;
-    let autoPanBlockedUntilNextStroke = false;
+    // Zoom of the board (pinch, Ctrl + wheel; 2026-12-06). A board point (x, y) is drawn at
+    // (x * zoom + offset.x, y * zoom + offset.y); strokes keep board units.
+    let mobileCameraZoom = 1;
+    let boardMaxZoomUsed = 1;      // the closest zoom the student wrote at (the checker's picture)
+    let pageTurnFrom = 0;          // first stroke written since the last page-turn check
+    let typeBarPad = 0;            // how far the board moved down for the typing box
+    var typingReady = false;       // the typed-answer code has run (var: no temporal dead zone)
     let cachedStaticCanvas = null;
     let isMobileScrubbing = false;
     let mobileScrubStartX = 0;
     let mobileScrubStartTime = 0;
-    let centerCorrectionFrameId = null;
-    let centerCorrectionRect = null;
     let assistivePanningEnabled = true;
 
     /* ========================================================================= */
@@ -2147,6 +2303,13 @@
         const bottomBar = document.getElementById('bottomBar');
         const stageProgressBarContainer = document.getElementById('stageProgressBarContainer');
         const stageProgressFill = document.getElementById('stageProgressFill');
+        const pageTurnBtn = document.getElementById('pageTurnBtn');
+        const typeToggleBtn = document.getElementById('typeToggleBtn');
+        const typeBar = document.getElementById('typeBar');
+        const typeInput = document.getElementById('typeInput');
+        const typeCheckBtn = document.getElementById('typeCheckBtn');
+        const mobileTypeBtn = document.getElementById('mobileTypeBtn');
+        const boardHomeChip = document.getElementById('boardHomeChip');
 
           const feedbackCanvas = document.getElementById('feedbackCanvas');
     let feedbackCtx = null; // Will be initialized in setupContexts
@@ -2328,6 +2491,7 @@
         if (mobileNextBtn) mobileNextBtn.textContent = TXT.nextStage;
         if (mobileEraseBtn) mobileEraseBtn.textContent = TXT.clear;
         if (mobilePrevBtn) mobilePrevBtn.textContent = TXT.prevStage;
+        refreshTypeUI();
 
         // Apply translation to the Finish Lesson button
         const mobileFinishBtn = document.getElementById('mobileFinishBtn');
@@ -2941,27 +3105,17 @@
         }
     }
 
-    /* ===== NEW: Mobile Interaction Logic ===== */
+    /* ===== Board view: moving, zooming and turning the page (2026-12-06) ===== */
     let isMobilePanning = false;
-    let mobilePanStart = { x: 0, y: 0 };
+    let mobilePanStart = { x: 0, y: 0 };      // two-finger midpoint, canvas coordinates
     let mobileCameraStart = { x: 0, y: 0 };
-    const AUTO_PAN_MARGIN = 220;
-    const AUTO_PAN_TARGET = 340;
-    const AUTO_PAN_MAX = 2.6;
-    const AUTO_PAN_MIN = 0.2;
-    const AUTO_PAN_SMOOTH = 0.03;
-    const AUTO_PAN_HARD_MARGIN = 90;
-    const AUTO_PAN_HARD_TARGET = 160;
-    const AUTO_PAN_HARD_MAX = 6;
-    const AUTO_PAN_HARD_MIN = 0.6;
-    const AUTO_PAN_HARD_SMOOTH = 0.08;
-    const AUTO_PAN_EARLY_RATIO = 0.5;
-    const AUTO_PAN_EARLY_STEP = 0.3;
-    const AUTO_PAN_EARLY_MAX = 1.2;
+    let mobileZoomStart = 1;
+    let mobilePinchStartDist = 0;
+    let mobilePinchZooming = false;
+    const BOARD_ZOOM_MIN = 0.4;
+    const BOARD_ZOOM_MAX = 3;
+    const BOARD_ERASER_WIDTH = 25;
 
-    function applyAutoPan(x, y, rect) {
-        return false;
-    }
     function commitPendingMobileStroke() {
         if (!mobilePendingStroke) return null;
         if (!mobilePendingStrokeCommitted) {
@@ -2975,38 +3129,158 @@
         mobilePendingStroke = null;
         mobilePendingStrokeCommitted = false;
     }
-    /**
-     * Ensures the drawn strokes never drift to the right of the viewport center.
-     * Returns true if a camera adjustment was needed.
-     */
-    function keepStrokesLeftOfCenter(rect) {
-        // Phone layout only: on a computer the board stays where it is while you write
-        // (the mouse wheel moves it), instead of sliding to the left by itself.
-        if (!isMobileMode) return false;
-        if (!assistivePanningEnabled || !rect || autoPanBlockedUntilNextStroke) return false;
-        const strokesToCheck = mobileStrokes.slice(autoPanStrokeBaseIndex);
-        if (strokesToCheck.length === 0) return false;
-        const centerLine = rect.width / 2;
-        let maxX = -Infinity;
-        strokesToCheck.forEach(stroke => {
-            stroke.points.forEach(point => {
-                const screenX = point.x + mobileCameraOffset.x;
-                if (screenX > maxX) maxX = screenX;
-            });
-        });
-        if (maxX === -Infinity || maxX <= centerLine) return false;
 
-        // Constant rate panning (smooth drift)
-        mobileCameraOffset.x -= 0.8;
-
-        return true;
+    /** Canvas coordinates (CSS px from the board's top-left corner) -> board units. */
+    function screenToBoard(x, y) {
+        return { x: (x - mobileCameraOffset.x) / mobileCameraZoom, y: (y - mobileCameraOffset.y) / mobileCameraZoom };
     }
 
-    function stopCenterCorrection() {
-        if (centerCorrectionFrameId) {
-            cancelAnimationFrame(centerCorrectionFrameId);
-            centerCorrectionFrameId = null;
+    /** Moving and zooming only where the board is the student's: not during an explanation,
+     *  whose teacher's drawing (replayCanvas) does not move with the board. */
+    function boardCanMove() {
+        return VIRTUAL_BOARD && !isLessonFinished && currentStageIndex >= 0 && !isThelobookActive && !isPageGridVisible
+            && (isStudentInputAllowed || isCheckInProgress || keepScreenFrozenUntilNextStage);
+    }
+
+    let boardRedrawQueued = false;
+    function requestBoardRedraw() {
+        if (boardRedrawQueued) return;
+        boardRedrawQueued = true;
+        requestAnimationFrame(() => { boardRedrawQueued = false; redrawMobileBoard(); });
+    }
+
+    /** Zoom by `factor`, keeping the board point under `at` (canvas coordinates) where it is. */
+    function zoomBoardAt(at, factor) {
+        finishCameraAnimation();
+        const anchor = screenToBoard(at.x, at.y);
+        mobileCameraZoom = Math.max(BOARD_ZOOM_MIN, Math.min(BOARD_ZOOM_MAX, mobileCameraZoom * factor));
+        mobileCameraOffset.x = at.x - anchor.x * mobileCameraZoom;
+        mobileCameraOffset.y = at.y - anchor.y * mobileCameraZoom;
+        pageTurnFrom = mobileStrokes.length;
+        requestBoardRedraw();
+    }
+    function zoomBoardAtCentre(factor) {
+        if (!boardCanMove()) return;
+        zoomBoardAt({ x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 }, factor);
+    }
+
+    // Smooth camera moves (page turns, back to the question, the typing box). A new touch
+    // finishes a move at once, so a stroke never starts on a moving board.
+    let cameraAnim = null;
+    function animateCameraTo(to, ms = 420) {
+        finishCameraAnimation();
+        const from = { x: mobileCameraOffset.x, y: mobileCameraOffset.y, zoom: mobileCameraZoom };
+        const target = { x: to.x, y: to.y, zoom: to.zoom === undefined ? mobileCameraZoom : to.zoom };
+        const t0 = performance.now();
+        const anim = { id: 0, to: target };
+        const step = (now) => {
+            const t = Math.min(1, (now - t0) / ms);
+            const e = 1 - Math.pow(1 - t, 3);   // ease-out
+            mobileCameraOffset.x = from.x + (target.x - from.x) * e;
+            mobileCameraOffset.y = from.y + (target.y - from.y) * e;
+            mobileCameraZoom = from.zoom + (target.zoom - from.zoom) * e;
+            redrawMobileBoard();
+            if (t < 1 && cameraAnim === anim) anim.id = requestAnimationFrame(step);
+            else if (cameraAnim === anim) cameraAnim = null;
+        };
+        cameraAnim = anim;
+        anim.id = requestAnimationFrame(step);
+    }
+    function finishCameraAnimation() {
+        if (!cameraAnim) return;
+        const anim = cameraAnim;
+        cameraAnim = null;
+        cancelAnimationFrame(anim.id);
+        mobileCameraOffset.x = anim.to.x;
+        mobileCameraOffset.y = anim.to.y;
+        mobileCameraZoom = anim.to.zoom;
+        redrawMobileBoard();
+    }
+
+    /** Back to the start of the board at 100% (H / Home, or the chip at the top right). */
+    function goBoardHome() {
+        if (!VIRTUAL_BOARD) return;
+        stopCenterCorrection();
+        pageTurnFrom = mobileStrokes.length;
+        animateCameraTo({ x: 0, y: typeBarPad || 0, zoom: 1 }, 380);
+    }
+
+    /* --- Turning the page ---
+     * Testers found the old sideways drift (the board sliding left while they wrote) more
+     * distracting than useful. Now the board stays still while you write. When your
+     * writing reaches the lower part of the screen and you stop for a moment, the board
+     * scrolls up to clean space, keeping your last line in view at the top. A line with
+     * room left under it never turns the page. The arrow button (#pageTurnBtn) does the
+     * same at any time. Settings -> Auto page turn (still stored as
+     * preferences.assistivePanning) switches the automatic part off. */
+    const PAGE_TURN_PAUSE_MS = 1200;
+    const PAGE_TURN_ZONE = 0.76;        // ink ending below 76% of the board's height
+    let pageTurnTimer = null;
+
+    /** Top and bottom (canvas coordinates) of the visible ink of strokes from `fromIndex` on. */
+    function inkBoundsOnScreen(fromIndex = 0) {
+        const z = mobileCameraZoom, ox = mobileCameraOffset.x, oy = mobileCameraOffset.y;
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        let minY = Infinity, maxY = -Infinity;
+        for (let i = Math.max(0, fromIndex); i < mobileStrokes.length; i++) {
+            const stroke = mobileStrokes[i];
+            if (stroke.isEraser) continue;
+            for (const p of stroke.points) {
+                const sx = p.x * z + ox, sy = p.y * z + oy;
+                if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
+                if (sy < minY) minY = sy;
+                if (sy > maxY) maxY = sy;
+            }
         }
+        return maxY === -Infinity ? null : { minY, maxY };
+    }
+
+    // The old name, kept for its callers: "hold the board still now".
+    function stopCenterCorrection() {
+        clearTimeout(pageTurnTimer);
+        pageTurnTimer = null;
+        finishCameraAnimation();
+    }
+
+    function schedulePageTurn() {
+        clearTimeout(pageTurnTimer);
+        pageTurnTimer = null;
+        if (!assistivePanningEnabled || keepScreenFrozenUntilNextStage) return;
+        pageTurnTimer = setTimeout(maybeTurnPage, PAGE_TURN_PAUSE_MS);
+    }
+
+    function maybeTurnPage() {
+        pageTurnTimer = null;
+        const from = pageTurnFrom;
+        if (drawing || isMobilePanning) return;
+        pageTurnFrom = mobileStrokes.length;
+        if (!boardCanMove() || !isStudentInputAllowed || isCheckInProgress || keepScreenFrozenUntilNextStage) return;
+        const h = canvas.clientHeight;
+        const ink = inkBoundsOnScreen(from);
+        if (!h || !ink || ink.maxY < h * PAGE_TURN_ZONE) return;   // still room below: stay
+        turnPage(ink.maxY, 0);
+    }
+
+    /** Scroll up so the ink now ending at `inkBottom` ends near the top of the board. */
+    function turnPage(inkBottom, minScroll) {
+        const h = canvas.clientHeight;
+        const keepAt = Math.max(44, h * 0.16) + (typeBarPad || 0);
+        const dy = Math.max(minScroll, inkBottom - keepAt);
+        if (dy < 8) return;
+        animateCameraTo({ x: mobileCameraOffset.x, y: mobileCameraOffset.y - dy });
+    }
+
+    // The arrow button: clean space now, whether or not the screen is full. Writing that
+    // reaches below the middle keeps its last line at the top, as the automatic turn does;
+    // otherwise the board moves on by a whole clean screen.
+    function turnPageNow() {
+        if (!boardCanMove() || keepScreenFrozenUntilNextStage) return;
+        stopCenterCorrection();
+        pageTurnFrom = mobileStrokes.length;
+        const h = canvas.clientHeight;
+        const ink = inkBoundsOnScreen(0);
+        if (ink && ink.maxY > h * 0.5) turnPage(ink.maxY, 0);
+        else animateCameraTo({ x: mobileCameraOffset.x, y: mobileCameraOffset.y - h * 0.8 });
     }
 
     // Settings -> Board / Sound (home.html): pen width, left-handed layout, sounds on or off.
@@ -3022,33 +3296,9 @@
     function setAssistivePanningEnabled(enabled) {
         assistivePanningEnabled = enabled !== false;
         if (!assistivePanningEnabled) {
-            stopCenterCorrection();
+            clearTimeout(pageTurnTimer);
+            pageTurnTimer = null;
         }
-    }
-
-    function scheduleCenterCorrection(rect) {
-        centerCorrectionRect = rect || centerCorrectionRect;
-        if (centerCorrectionFrameId) return;
-        if (!assistivePanningEnabled) return;
-        if (keepScreenFrozenUntilNextStage) return;
-        if (autoPanBlockedUntilNextStroke) return;
-
-        const step = () => {
-            if (keepScreenFrozenUntilNextStage) {
-                centerCorrectionFrameId = null;
-                return;
-            }
-            const targetRect = centerCorrectionRect || canvas.getBoundingClientRect();
-            const needsMore = keepStrokesLeftOfCenter(targetRect);
-            if (needsMore) {
-                redrawMobileBoard();
-                centerCorrectionFrameId = requestAnimationFrame(step);
-            } else {
-                centerCorrectionFrameId = null;
-            }
-        };
-
-        centerCorrectionFrameId = requestAnimationFrame(step);
     }
 
     /**
@@ -3106,6 +3356,8 @@
     }
 
     function handleMobileTouchStart(e) {
+        // Touching the board puts the phone keyboard away, so the board can be seen.
+        if (typeInput && document.activeElement === typeInput) typeInput.blur();
         if (mobileMenu.classList.contains('visible')) {
             toggleMobileMenu();
             e.preventDefault();
@@ -3182,36 +3434,34 @@
             const rect = canvas.getBoundingClientRect();
             const x = touch.clientX - rect.left;
             const y = touch.clientY - rect.top;
-
-            const virtualX = x - mobileCameraOffset.x;
-            const virtualY = y - mobileCameraOffset.y;
-
             lastPos = { x, y };
+            boardMaxZoomUsed = Math.max(boardMaxZoomUsed, mobileCameraZoom);
 
-            autoPanBlockedUntilNextStroke = false;
-            autoPanStrokeBaseIndex = mobileStrokes.length;
-
+            // Pen and eraser keep their size on screen at any zoom (as on the Scan board),
+            // so their width in board units is divided by the zoom.
             mobilePendingStroke = {
                 color: '#2563eb',
                 isEraser: isBoardEraserActive,
-                lw: THELOBOOK_PEN_LINEWIDTH,
-                points: [{ x: virtualX, y: virtualY }]
+                lw: (isBoardEraserActive ? BOARD_ERASER_WIDTH : THELOBOOK_PEN_LINEWIDTH) / mobileCameraZoom,
+                points: [screenToBoard(x, y)]
             };
             mobilePendingStrokeCommitted = false;
 
             redrawMobileBoard();
         } else if (e.touches.length === 2) {
             discardPendingMobileStroke();
-            isMobilePanning = true;
             drawing = false;
-            mobilePanStart = {
-                x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
-                y: (e.touches[0].clientY + e.touches[1].clientY) / 2
-            };
-            mobileCameraStart = { ...mobileCameraOffset };
-            autoPanBlockedUntilNextStroke = true;
-            autoPanStrokeBaseIndex = mobileStrokes.length;
+            if (!boardCanMove()) return;
             stopCenterCorrection();
+            isMobilePanning = true;
+            const rect = canvas.getBoundingClientRect();
+            const a = e.touches[0], b = e.touches[1];
+            mobilePanStart = { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top };
+            mobilePinchStartDist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+            mobileZoomStart = mobileCameraZoom;
+            mobileCameraStart = { ...mobileCameraOffset };
+            mobilePinchZooming = false;
+            pageTurnFrom = mobileStrokes.length;
         }
     }
 
@@ -3228,16 +3478,34 @@
         }
         if (isMobilePanning && e.touches.length === 2) {
             e.preventDefault();
-            const currentX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-            const currentY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-
-            const deltaX = currentX - mobilePanStart.x;
-            const deltaY = currentY - mobilePanStart.y;
-
-            mobileCameraOffset.x = mobileCameraStart.x + deltaX;
-            mobileCameraOffset.y = mobileCameraStart.y + deltaY;
-
-            requestAnimationFrame(redrawMobileBoard);
+            const rect = canvas.getBoundingClientRect();
+            const a = e.touches[0], b = e.touches[1];
+            const mid = { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top };
+            const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+            // Two fingers move the board; spreading or pinching them zooms (like the Scan
+            // board). Zooming starts only once the fingers have clearly moved apart or
+            // together (8%), so dragging the board does not wobble its size, and it starts
+            // from where the fingers are then, so the board does not jump.
+            if (!mobilePinchZooming && mobilePinchStartDist > 30 && Math.abs(dist / mobilePinchStartDist - 1) > 0.08) {
+                mobileCameraStart = {
+                    x: mobileCameraStart.x + (mid.x - mobilePanStart.x),
+                    y: mobileCameraStart.y + (mid.y - mobilePanStart.y)
+                };
+                mobilePanStart = mid;
+                mobilePinchStartDist = dist;
+                mobileZoomStart = mobileCameraZoom;
+                mobilePinchZooming = true;
+            }
+            const zoom = mobilePinchZooming
+                ? Math.max(BOARD_ZOOM_MIN, Math.min(BOARD_ZOOM_MAX, mobileZoomStart * dist / mobilePinchStartDist))
+                : mobileZoomStart;
+            // The board point that was under the fingers stays under them.
+            const anchorX = (mobilePanStart.x - mobileCameraStart.x) / mobileZoomStart;
+            const anchorY = (mobilePanStart.y - mobileCameraStart.y) / mobileZoomStart;
+            mobileCameraZoom = zoom;
+            mobileCameraOffset.x = mid.x - anchorX * zoom;
+            mobileCameraOffset.y = mid.y - anchorY * zoom;
+            requestBoardRedraw();
         } else if (isMobileScrubbing && e.touches.length === 1) {
             e.preventDefault();
             const deltaX = e.touches[0].clientX - mobileScrubStartX;
@@ -3260,17 +3528,11 @@
             const rect = canvas.getBoundingClientRect();
             const x = touch.clientX - rect.left;
             const y = touch.clientY - rect.top;
-            applyAutoPan(x, y, rect);
-
-            // Record virtual coords
-            const virtualX = x - mobileCameraOffset.x;
-            const virtualY = y - mobileCameraOffset.y;
             const activeStroke = commitPendingMobileStroke();
             if (activeStroke) {
-                activeStroke.points.push({ x: virtualX, y: virtualY });
+                activeStroke.points.push(screenToBoard(x, y));
             }
             redrawMobileBoard();
-            if (!isBoardEraserActive) scheduleCenterCorrection(rect);
         }
     }
 
@@ -3291,14 +3553,16 @@
             if (!currentReplayAnimationId) currentReplayAnimationId = requestAnimationFrame(mediaPlaybackLoop);
             return;
         }
+        const endedPenStroke = drawing && !!mobilePendingStroke && !isBoardEraserActive;
         if (drawing && mobilePendingStroke && !mobilePendingStrokeCommitted) {
             commitPendingMobileStroke();
         }
         discardPendingMobileStroke();
         drawing = false;
         isMobilePanning = false;
+        mobilePinchZooming = false;
         redrawMobileBoard();
-        if (!isBoardEraserActive) scheduleCenterCorrection(canvas.getBoundingClientRect());
+        if (endedPenStroke) schedulePageTurn();
 
         // Enable check button if there's ink on a question stage
         const isQuestionStage = currentStageData && (currentStageData.type === 'question_handwriting' || currentStageData.type === 'question_math_solution');
@@ -3310,46 +3574,78 @@
 
     function redrawMobileBoard() {
         if (!VIRTUAL_BOARD) return;
-
-        const rect = canvas.getBoundingClientRect();
+        const z = mobileCameraZoom, ox = mobileCameraOffset.x, oy = mobileCameraOffset.y;
 
         // Clear visible canvases
         bgCtx.clearRect(0, 0, backgroundCanvas.width / devicePixelRatio, backgroundCanvas.height / devicePixelRatio);
         ctx.clearRect(0, 0, canvas.width / devicePixelRatio, canvas.height / devicePixelRatio);
 
-        // Draw static content (cached) with offset
+        // The question (cached picture) moves and zooms with the board.
         if (cachedStaticCanvas) {
             const cssWidth = backgroundCanvas.width / devicePixelRatio;
             const cssHeight = backgroundCanvas.height / devicePixelRatio;
-            bgCtx.drawImage(cachedStaticCanvas, mobileCameraOffset.x, mobileCameraOffset.y, cssWidth, cssHeight);
+            bgCtx.drawImage(cachedStaticCanvas, ox, oy, cssWidth * z, cssHeight * z);
         }
 
-        // Draw user strokes with offset
         ctx.save();
-        ctx.translate(mobileCameraOffset.x, mobileCameraOffset.y);
-        mobileStrokes.forEach(stroke => {
-            ctx.beginPath();
-            ctx.globalCompositeOperation = stroke.isEraser ? 'destination-out' : 'source-over';
-            ctx.strokeStyle = stroke.isEraser ? 'rgba(0,0,0,1)' : stroke.color;
-            ctx.lineWidth = stroke.isEraser ? 25 : (stroke.lw || THELOBOOK_PEN_LINEWIDTH);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            if (stroke.points.length === 1) {
-                if (stroke.isEraser) return;
-                ctx.beginPath();
-                ctx.arc(stroke.points[0].x, stroke.points[0].y, 8, 0, Math.PI * 2);
-                ctx.fillStyle = stroke.color;
-                ctx.fill();
-            } else if (stroke.points.length > 1) {
-                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
-                for (let i = 1; i < stroke.points.length; i++) {
-                    ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
-                }
-                ctx.stroke();
-            }
-        });
+        ctx.translate(ox, oy);
+        ctx.scale(z, z);
+        mobileStrokes.forEach(stroke => paintBoardStroke(ctx, stroke));
         ctx.globalCompositeOperation = 'source-over';
         ctx.restore();
+        syncBoardGrid();
+    }
+
+    /** One stroke, in board units: on screen and in the checker's picture alike. */
+    function paintBoardStroke(c, stroke) {
+        const pts = stroke.points;
+        if (!pts || !pts.length) return;
+        const w = stroke.lw || (stroke.isEraser ? BOARD_ERASER_WIDTH : THELOBOOK_PEN_LINEWIDTH);
+        c.globalCompositeOperation = stroke.isEraser ? 'destination-out' : 'source-over';
+        c.strokeStyle = stroke.isEraser ? 'rgba(0,0,0,1)' : stroke.color;
+        c.fillStyle = c.strokeStyle;
+        c.lineWidth = w;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.beginPath();
+        if (pts.length === 1) {
+            // A tap: a dot (a decimal point, a times dot). It used to be drawn on the
+            // screen only, so the checker never saw it.
+            c.arc(pts[0].x, pts[0].y, stroke.isEraser ? w / 2 : Math.max(w * 1.2, 1.5), 0, Math.PI * 2);
+            c.fill();
+            return;
+        }
+        c.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+        c.stroke();
+    }
+
+    /** The grid moves and zooms with the board, so a page turn or a zoom can be seen. */
+    function syncBoardGrid() {
+        if (boardWrapper) {
+            let g = 40 * mobileCameraZoom;
+            while (g < 20) g *= 2;
+            boardWrapper.style.backgroundSize = `${g}px ${g}px`;
+            boardWrapper.style.backgroundPosition = `${mobileCameraOffset.x}px ${mobileCameraOffset.y}px`;
+        }
+        updateBoardViewChip();
+    }
+
+    // The chip at the top right: shown once the board has moved or zoomed; a tap brings it
+    // back to the question at 100%.
+    let lastBoardChipState = null;
+    function updateBoardViewChip() {
+        if (!boardHomeChip) return;
+        const zoomed = Math.abs(mobileCameraZoom - 1) > 0.005;
+        const away = zoomed || Math.abs(mobileCameraOffset.x) > 4 || Math.abs(mobileCameraOffset.y - (typeBarPad || 0)) > 4;
+        const show = away && VIRTUAL_BOARD && !isLessonFinished && currentStageIndex >= 0 && !isThelobookActive
+            && !!boardEraserBtn && boardEraserBtn.style.display !== 'none';
+        const state = show ? (zoomed ? `${Math.round(mobileCameraZoom * 100)}%` : '') : null;
+        if (state === lastBoardChipState) return;
+        lastBoardChipState = state;
+        boardHomeChip.classList.toggle('hidden', !show);
+        const label = boardHomeChip.querySelector('.bh-zoom');
+        if (label) label.textContent = state || '';
     }
 
     /**
@@ -3394,13 +3690,15 @@
         } else {
             // openMenuFromFab() anchors by bottom; clear it so top wins here.
             mobileMenu.style.bottom = 'auto';
+            mobileMenu.style.maxHeight = '';
+            mobileMenu.scrollTop = 0;
             if (x !== null && y !== null) {
                 const menuWidth = 250;
-                const menuHeight = 320;
+                const menuHeight = Math.min(mobileMenu.scrollHeight || 320, window.innerHeight - 24);
                 let posX = x;
                 let posY = y;
                 if (posX + menuWidth > window.innerWidth) posX = window.innerWidth - menuWidth - 20;
-                if (posY + menuHeight > window.innerHeight) posY = window.innerHeight - menuHeight - 20;
+                if (posY + menuHeight > window.innerHeight) posY = Math.max(12, window.innerHeight - menuHeight - 12);
                 mobileMenu.style.left = `${posX}px`;
                 mobileMenu.style.top = `${posY}px`;
                 mobileMenu.style.transform = 'none';
@@ -3410,6 +3708,7 @@
                 mobileMenu.style.transform = 'translate(-50%, -50%)';
             }
             mobileMenu.classList.add('visible');
+            updateMenuScrollHint();
             // Blur
             // if (boardWrapper) boardWrapper.style.filter = 'blur(5px)';
             updateMenuFabVisibility();
@@ -3427,26 +3726,49 @@
             return;
         }
         syncMobileCheckLabel();
+        updateSkipButton();
         const fab = document.getElementById('mobileMenuFab');
         const rect = fab ? fab.getBoundingClientRect() : null;
         const menuWidth = 250;
         const gap = 12;
         if (rect) {
-            const posX = Math.max(gap, rect.right - menuWidth);
-            mobileMenu.style.left = `${posX}px`;
-            mobileMenu.style.top = 'auto';
-            mobileMenu.style.bottom = `${window.innerHeight - rect.top + gap}px`;
             mobileMenu.style.transform = 'none';
-            // The menu grows upward from the handle, so it can only ever use the
-            // space above it. Cap it there and let it scroll rather than run off
-            // the top of the screen.
-            mobileMenu.style.maxHeight = `${Math.max(120, rect.top - gap * 2)}px`;
+            mobileMenu.style.maxHeight = 'none';
+            // Its full height: the closed menu is invisible but still laid out.
+            const natural = mobileMenu.scrollHeight;
+            const above = rect.top - gap * 2;
+            const leftHanded = document.body.classList.contains('left-handed');
+            if (natural <= above) {
+                // Room above the handle: grow upward from it.
+                const posX = leftHanded ? Math.min(rect.left, window.innerWidth - menuWidth - gap) : Math.max(gap, rect.right - menuWidth);
+                mobileMenu.style.left = `${posX}px`;
+                mobileMenu.style.top = 'auto';
+                mobileMenu.style.bottom = `${window.innerHeight - rect.top + gap}px`;
+                mobileMenu.style.maxHeight = `${Math.max(120, above)}px`;
+            } else {
+                // A short screen (a phone on its side, where testers could not reach Check):
+                // open beside the handle with the whole height, and scroll if even that is
+                // not enough.
+                const posX = leftHanded ? rect.right + gap : rect.left - gap - menuWidth;
+                mobileMenu.style.left = `${Math.max(gap, Math.min(posX, window.innerWidth - menuWidth - gap))}px`;
+                mobileMenu.style.top = 'auto';
+                mobileMenu.style.bottom = `${Math.max(gap, window.innerHeight - rect.bottom)}px`;
+                mobileMenu.style.maxHeight = `${Math.max(120, window.innerHeight - gap * 2)}px`;
+            }
+            mobileMenu.scrollTop = 0;
             mobileMenu.classList.add('visible');
+            updateMenuScrollHint();
             updateMenuFabVisibility();
         } else {
             toggleMobileMenu();
         }
     }
+
+    // A fade at the bottom of the menu while more of it is below, so it is clear it scrolls.
+    function updateMenuScrollHint() {
+        mobileMenu.classList.toggle('more-below', mobileMenu.scrollTop + mobileMenu.clientHeight < mobileMenu.scrollHeight - 4);
+    }
+    mobileMenu.addEventListener('scroll', updateMenuScrollHint, { passive: true });
 
         // REPLACE your old drawing functions with these three new versions
     function addBoardDrawListeners() {
@@ -4199,8 +4521,8 @@
                 if (replayCtx) replayCtx.clearRect(0, 0, replayCanvas.width / devicePixelRatio, replayCanvas.height / devicePixelRatio);
                 mobileStrokes = []; // Clear mobile strokes on new stage
                 discardPendingMobileStroke();
-                autoPanStrokeBaseIndex = 0;
-                autoPanBlockedUntilNextStroke = true;
+                pageTurnFrom = 0;
+                boardMaxZoomUsed = 1;
             }
 
             // --- Helper: Draw Headline (FIXED) ---
@@ -4477,7 +4799,11 @@
         isMcqAnsweredCorrectly = false;
         keepScreenFrozenUntilNextStage = false;
         // All feedback is now hidden either by the 'A' key or by advancing a stage.
-        mobileCameraOffset = { x: 0, y: 0 }; // Reset camera
+        // Reset the board view: position, zoom, a page turn still waiting.
+        stopCenterCorrection();
+        mobileCameraOffset = { x: 0, y: 0 };
+        mobileCameraZoom = 1;
+        syncBoardGrid();
         hideOnCanvasFeedback();
 
         selectedMcqIndex = null;
@@ -4849,7 +5175,8 @@
             currentStageData &&
             (currentStageData.type === 'question_handwriting' || currentStageData.type === 'question_math_solution');
 
-        if (needsInkInput && !ensureInkBeforeCheck(TXT)) {
+        // A typed answer (the typing box) is checked instead of the board.
+        if (needsInkInput && nextCheckBtn.textContent !== TXT.gotIt && !typedText() && !ensureInkBeforeCheck(TXT)) {
             return;
         }
 
@@ -4988,7 +5315,9 @@
             return;
         }
 
-        if (currentStageData.type === 'question_handwriting') {
+        if (needsInkInput && typedText()) {
+            checkTypedAnswer();
+        } else if (currentStageData.type === 'question_handwriting') {
             checkHandwritingAnswer();
         } else if (currentStageData.type === 'question_math_solution') {
             checkMathDrawing();
@@ -5408,14 +5737,19 @@
         #guidePanel.busy .g-avatar { animation: g-bob 1s ease-in-out infinite; }
         @keyframes g-bob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-8deg); } }
         #guidePanel .g-card { flex: 1; background: #fff; border-radius: 16px; padding: 10px 14px; box-shadow: 0 14px 34px rgba(15,23,42,.25);
-            max-height: 46vh; overflow-y: auto; }
+            display: flex; flex-direction: column; min-height: 0;
+            max-height: min(52vh, calc(100vh - 110px - env(safe-area-inset-bottom, 0px))); overflow: hidden; }
+        /* The text scrolls; the Check button under it always stays in view (small phones). */
+        #guidePanel .g-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
         #guidePanel .g-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #64748b; }
         #guidePanel .g-head span:first-child { flex: 1; }
         #guidePanel .g-x { border: none; background: none; font-size: 20px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 0 2px; }
         #guidePanel .g-feedback { font-size: 13px; font-weight: 700; margin-top: 6px; line-height: 1.35; }
         #guidePanel .g-feedback.ok { color: #15803d; } #guidePanel .g-feedback.no { color: #b91c1c; }
         #guidePanel .g-prompt { font-size: 15px; font-weight: 700; color: #111827; margin-top: 6px; line-height: 1.4; }
-        #guidePanel .g-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+        #guidePanel .g-actions { display: flex; justify-content: flex-end; margin-top: 8px; flex-shrink: 0; }
+        /* With the typing box open at the top, the panel stays below it. */
+        body.type-open #guidePanel .g-card { max-height: min(52vh, calc(100vh - var(--type-bar-h, 110px) - 96px - env(safe-area-inset-bottom, 0px))); }
         #guidePanel .g-check { border: none; border-radius: 12px; background: #2563EB; color: #fff; font: inherit; font-size: 14px; font-weight: 800;
             padding: 8px 16px; cursor: pointer; white-space: nowrap; }
         #guidePanel .g-check:disabled { background: #cbd5e1; cursor: default; }
@@ -5437,8 +5771,7 @@
             <div class="g-mini"><button class="g-open" type="button"></button><button class="g-check" type="button"></button></div>
             <div class="g-card">
                 <div class="g-head"><span class="g-title"></span><span class="g-count"></span><button class="g-min" type="button">–</button><button class="g-x" type="button">×</button></div>
-                <div class="g-feedback"></div>
-                <div class="g-prompt"></div>
+                <div class="g-body"><div class="g-feedback"></div><div class="g-prompt"></div></div>
                 <div class="g-actions"><button class="g-check" type="button"></button></div>
             </div>`;
         // Taps on the panel must never reach the board as strokes.
@@ -5483,6 +5816,9 @@
         p.querySelector('.g-open').textContent = busy ? TXT.guideThinking
             : `${p.querySelector('.g-count').textContent || TXT.guideMe} ▴`;
         p.classList.add('open');
+        const body = p.querySelector('.g-body');
+        if (body) body.scrollTop = 0;
+        refreshTypeUI();   // the typing box checks steps while Step by step is on
     }
 
     async function callGuide(payload) {
@@ -5525,17 +5861,25 @@
     async function checkGuideStep() {
         if (!guide.active || guide.busy || !guide.current) return;
         const TXT = getCurrentUIText();
-        if (typeof hasSufficientInkForCheck === 'function' && !hasSufficientInkForCheck()) {
+        // A step typed in the typing box goes as text, with no picture of the board.
+        const typed = typedText();
+        if (!typed && typeof hasSufficientInkForCheck === 'function' && !hasSufficientInkForCheck()) {
             renderGuide({ feedback: TXT.guideNeedInk, kind: 'no' });
             return;
         }
         let image = null;
-        try { image = VIRTUAL_BOARD ? getMobileInkData(true) : canvas.toDataURL('image/png'); }
-        catch (e) { console.warn('Could not capture the board for the guide', e); }
+        if (!typed) {
+            try { image = VIRTUAL_BOARD ? getMobileInkData(true) : canvas.toDataURL('image/png'); }
+            catch (e) { console.warn('Could not capture the board for the guide', e); }
+        }
+        if (typeInput) typeInput.blur();
         guide.busy = true;
         renderGuide();
         try {
-            const d = await callGuide({ mode: 'check', current: guide.current, imageBase64: image });
+            const d = await callGuide(typed
+                ? { mode: 'check', current: guide.current, typedText: typed }
+                : { mode: 'check', current: guide.current, imageBase64: image });
+            if (typed && d.verdict === 'correct' && typeInput) typeInput.value = '';
             if (!guide.active || guide.stage !== currentStageIndex) return;
             guide.busy = false;
             guide.history.push({ prompt: guide.current, verdict: d.verdict === 'correct' ? 'correct' : 'retry' });
@@ -5563,6 +5907,7 @@
         guide.current = '';
         if (guidePanel) guidePanel.classList.remove('open', 'min');
         updateGuideButtons();
+        refreshTypeUI();
     }
 
     function logGuideEvent(type) {
@@ -5581,6 +5926,295 @@
     if (mobileGuideBtn) mobileGuideBtn.onclick = () => { toggleMobileMenu(); startGuide(); };
     document.addEventListener('thelo:stage', () => { stopGuide(); updateGuideButtons(); });
     document.addEventListener('thelo:lesson-complete', () => stopGuide());
+
+    /* ===================== TYPED ANSWERS ===================== */
+    /*
+     * Added 2026-12-06 after the closed test: a tester whose handwriting is hard to read
+     * asked to type answers instead. The keyboard button next to the eraser (or "Type the
+     * answer" in the menu) opens a box at the top of the board with maths keys; the
+     * choice is remembered for the next questions. Check (the box's own, the menu's, or
+     * Enter) then checks the typed text instead of the board. In Step by step the box
+     * checks the current step.
+     *
+     * Credits: a typed answer that plainly equals the expected one, after tidying the
+     * notation (x² = x^2, 0,5 = 0.5, − = -, "x = 5" = 5), is marked right here with no AI
+     * call; a clearly different plain number is marked wrong the same way. Only the rest
+     * (x+2 vs 2+x, units, words) goes to checkAnswer, as text with no picture.
+     * thelo-backend/functions/typedAnswer.js has the same rules: keep the two in step.
+     */
+    const TYPE_PREF_KEY = 'thelo.typeAnswers';
+    const TYPED_SUPERSCRIPT = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-' };
+    const TYPED_PRAISE = {
+        en: ['Correct! Well done.', "That's right!", 'Exactly right!'],
+        hy: ['Ճիշտ է։ Ապրե՛ս։', 'Ճիշտ է։', 'Հենց այդպես։'],
+        ru: ['Верно! Молодец.', 'Правильно!', 'Точно так!'],
+    };
+    const TYPED_WRONG = {
+        en: { calc: 'Not quite. Check your calculation and try again.', sign: 'Almost: check the sign.' },
+        hy: { calc: 'Դեռ ճիշտ չէ։ Ստուգիր հաշվարկդ և նորից փորձիր։', sign: 'Գրեթե ճիշտ է, ստուգիր նշանը։' },
+        ru: { calc: 'Пока неверно. Проверь вычисления и попробуй ещё раз.', sign: 'Почти! Проверь знак.' },
+    };
+
+    function normalizeMathText(str) {
+        let t = String(str || '').toLowerCase().trim();
+        t = t.replace(/[−‒–—―]/g, '-');
+        t = t.replace(/[×·⋅∙•✕]/g, '*').replace(/÷/g, '/');
+        t = t.replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').replace(/⅓/g, '1/3').replace(/⅔/g, '2/3');
+        t = t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, m => '^' + [...m].map(c => TYPED_SUPERSCRIPT[c]).join(''));
+        t = t.replace(/\*\*/g, '^');
+        t = t.replace(/sqrt/g, '√').replace(/\bpi\b/g, 'π');
+        t = t.replace(/<=|=</g, '≤').replace(/>=|=>/g, '≥').replace(/!=|<>/g, '≠');
+        t = t.replace(/(\d),(\d)/g, '$1.$2');           // decimal comma; "1, 2" (a list) keeps its space here
+        t = t.replace(/\s+/g, '');
+        t = t.replace(/^[≈~]/, '');
+        t = t.replace(/[.;]+$/, '');
+        t = t.replace(/(\d)\*(?=[a-zπ√(])/g, '$1');     // 2*x = 2x
+        t = t.replace(/^[a-zа-яёա-ֆ]=(?!.*=)/, '');      // "x=5" = "5"
+        return t;
+    }
+
+    function plainNumber(t) {
+        if (/^-?\d+(\.\d+)?$/.test(t)) return parseFloat(t);
+        const m = t.match(/^(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+        if (m && parseFloat(m[2]) !== 0) return parseFloat(m[1]) / parseFloat(m[2]);
+        return null;
+    }
+
+    /** { status, feedback } when the typed answer can be judged here, else null (ask the checker). */
+    function quickTypedVerdict(answer, expected, lang) {
+        const a = normalizeMathText(answer), e = normalizeMathText(expected);
+        if (!a || !e) return null;
+        const praise = TYPED_PRAISE[lang] || TYPED_PRAISE.en;
+        const correct = () => ({ status: 'correct', feedback: praise[Math.floor(Math.random() * praise.length)] });
+        if (a === e) return correct();
+        const na = plainNumber(a), ne = plainNumber(e);
+        if (na === null || ne === null) return null;
+        const tiny = 1e-9 * Math.max(1, Math.abs(ne));
+        if (Math.abs(na - ne) <= tiny) return correct();
+        // Close numbers may be a question of rounding: the checker decides those.
+        if (Math.abs(na - ne) <= 0.02 * Math.abs(ne)) return null;
+        const words = TYPED_WRONG[lang] || TYPED_WRONG.en;
+        return { status: 'incorrect', feedback: ne !== 0 && Math.abs(na + ne) <= tiny ? words.sign : words.calc };
+    }
+
+    function isTypeableStage() {
+        return Boolean(currentStageData && !isLessonFinished
+            && (currentStageData.type === 'question_handwriting' || currentStageData.type === 'question_math_solution'));
+    }
+    function isTypeBarOpen() { return !!(typeBar && typeBar.classList.contains('open')); }
+    function typedText() { return isTypeBarOpen() && typeInput ? typeInput.value.trim() : ''; }
+
+    function refreshTypeUI() {
+        if (!typingReady) return;
+        const TXT = getCurrentUIText();
+        const stepMode = guide.active && !!guide.current;
+        const text = typeInput ? typeInput.value.trim() : '';
+        if (typeInput) typeInput.placeholder = stepMode ? TXT.typeStepPlaceholder : TXT.typePlaceholder;
+        if (typeCheckBtn) {
+            typeCheckBtn.textContent = stepMode ? TXT.guideCheck : TXT.check;
+            typeCheckBtn.disabled = !text || isCheckInProgress || keepScreenFrozenUntilNextStage || (stepMode && guide.busy);
+        }
+        const closeBtn = document.getElementById('typeCloseBtn');
+        if (closeBtn) closeBtn.setAttribute('aria-label', TXT.typeClose);
+        if (typeToggleBtn) {
+            typeToggleBtn.classList.toggle('active', isTypeBarOpen());
+            typeToggleBtn.title = TXT.typeAnswer;
+            typeToggleBtn.setAttribute('aria-label', TXT.typeAnswer);
+        }
+        if (pageTurnBtn) { pageTurnBtn.title = TXT.moreSpace; pageTurnBtn.setAttribute('aria-label', TXT.moreSpace); }
+        if (boardHomeChip) { boardHomeChip.title = TXT.boardHome; boardHomeChip.setAttribute('aria-label', TXT.boardHome); }
+        if (mobileTypeBtn) mobileTypeBtn.textContent = `⌨ ${TXT.typeAnswer}`;
+        // Check (button bar and menu) can check typed text as well as ink.
+        if (isTypeableStage() && nextCheckBtn && !isCheckInProgress && !keepScreenFrozenUntilNextStage
+            && !nextCheckBtn.classList.contains('correct') && !nextCheckBtn.classList.contains('incorrect')
+            && nextCheckBtn.textContent !== TXT.gotIt) {
+            const can = !!typedText() || userHasInkForCheck();
+            nextCheckBtn.disabled = !can;
+            if (mobileCheckBtn) mobileCheckBtn.disabled = !can;
+        }
+    }
+
+    /** The arrow and keyboard buttons sit beside the eraser and come and go with it. */
+    function syncBoardTools() {
+        if (!typingReady) return;
+        const drawable = !!boardEraserBtn && boardEraserBtn.style.display !== 'none' && !isLessonFinished;
+        if (pageTurnBtn) pageTurnBtn.style.display = drawable ? 'inline-flex' : 'none';
+        if (typeToggleBtn) typeToggleBtn.style.display = drawable && isTypeableStage() ? 'inline-flex' : 'none';
+        if (mobileTypeBtn) mobileTypeBtn.style.display = isTypeableStage() ? 'block' : 'none';
+        if (!isTypeableStage() && isTypeBarOpen()) closeTypeBar(false);
+        lastBoardChipState = undefined;
+        updateBoardViewChip();
+    }
+
+    // Keep the question readable under the box: when the top of the board is on screen,
+    // move the board down by the box's height.
+    function padBoardForTypeBar() {
+        // Measured without the box's opening slide (a transform), which may be under way.
+        const barBottom = (parseFloat(getComputedStyle(typeBar).top) || 0) + typeBar.offsetHeight;
+        const top = canvas.getBoundingClientRect().top;
+        typeBarPad = Math.max(0, Math.round(barBottom - top + 10));
+        document.body.style.setProperty('--type-bar-h', `${Math.round(barBottom)}px`);
+        if (VIRTUAL_BOARD && typeBarPad > 0 && Math.abs(mobileCameraOffset.y) < 24) {
+            animateCameraTo({ x: mobileCameraOffset.x, y: typeBarPad }, 260);
+        }
+    }
+
+    function openTypeBar(focus = false) {
+        if (!typeBar || !isTypeableStage()) return;
+        const wasOpen = isTypeBarOpen();
+        typeBar.classList.add('open');
+        typeBar.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('type-open');
+        try { localStorage.setItem(TYPE_PREF_KEY, '1'); } catch (e) { /* private mode */ }
+        if (!wasOpen) padBoardForTypeBar();
+        refreshTypeUI();
+        syncBoardTools();
+        if (focus && typeInput) {
+            try { typeInput.focus({ preventScroll: true }); } catch (e) { typeInput.focus(); }
+        }
+    }
+
+    function closeTypeBar(remember = true) {
+        if (!typeBar || !isTypeBarOpen()) return;
+        typeBar.classList.remove('open');
+        typeBar.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('type-open');
+        if (typeInput) typeInput.blur();
+        if (remember) { try { localStorage.setItem(TYPE_PREF_KEY, '0'); } catch (e) { /* private mode */ } }
+        if (VIRTUAL_BOARD && typeBarPad && Math.abs(mobileCameraOffset.y - typeBarPad) < 2) {
+            animateCameraTo({ x: mobileCameraOffset.x, y: 0 }, 260);
+        }
+        typeBarPad = 0;
+        refreshTypeUI();
+        syncBoardTools();
+    }
+
+    /** A maths key: put its text at the caret without closing the phone's keyboard. */
+    function insertTypedText(text, back = 0) {
+        if (!typeInput) return;
+        const v = typeInput.value;
+        const focused = document.activeElement === typeInput;
+        const start = focused && typeInput.selectionStart != null ? typeInput.selectionStart : v.length;
+        const end = focused && typeInput.selectionEnd != null ? typeInput.selectionEnd : v.length;
+        typeInput.value = (v.slice(0, start) + text + v.slice(end)).slice(0, 120);
+        if (focused) {
+            const caret = Math.max(0, Math.min(typeInput.value.length, start + text.length - back));
+            typeInput.setSelectionRange(caret, caret);
+        }
+        refreshTypeUI();
+    }
+
+    function submitTyped() {
+        if (guide.active && guide.current) { checkGuideStep(); return; }
+        checkTypedAnswer();
+    }
+
+    async function checkTypedAnswer() {
+        const answer = typedText();
+        if (!answer || !isTypeableStage() || isCheckInProgress || keepScreenFrozenUntilNextStage
+            || isTransitioning || isThelobookActive || isPageGridVisible) return;
+        if (nextCheckBtn.classList.contains('correct') || nextCheckBtn.classList.contains('incorrect')) return;
+        const TXT = getCurrentUIText();
+        if (typeInput) typeInput.blur();
+        stopCenterCorrection();
+        const isMath = currentStageData.type === 'question_math_solution';
+        const expected = String(currentStageData.correctAnswerOcr ?? currentStageData.correctAnswer ?? '');
+        attemptsInCurrentStage++;
+        nextCheckBtn.disabled = true;
+        if (mobileCheckBtn) mobileCheckBtn.disabled = true;
+        if (typeCheckBtn) typeCheckBtn.disabled = true;
+
+        let verdict = quickTypedVerdict(answer, expected, currentLang);
+        if (!verdict) {
+            nextCheckBtn.textContent = TXT.checking;
+            beginAnswerCheck(currentLang === 'en' ? 'Analyzing...' : TXT.checking);
+            try {
+                if (!auth.currentUser) await auth.signInAnonymously();
+                const result = await callAnswerChecker({
+                    typedAnswer: answer,
+                    problemText: currentStageData.problemText || currentStageData.headline || '',
+                    correctAnswer: expected,
+                    solutionSteps: currentStageData.solutionSteps || currentStageData.solutionStepsEnglish || '',
+                    note: currentStageData.customInstructions || '',
+                    language: currentLang
+                });
+                verdict = result.data || {};
+            } catch (error) {
+                console.error('checkAnswer (typed) failed:', error);
+                addChatMessage('AI', formatAIMessage('apiErrorGeneral', { errorMessage: error.message }));
+                showOnCanvasFeedback(TXT.guideFail);
+                playRandomFeedback('disapprove');
+                nextCheckBtn.textContent = TXT.check;
+                return;
+            } finally {
+                finalizeAnswerCheck();
+                refreshTypeUI();
+            }
+        }
+
+        const status = verdict.status === 'correct' ? 'correct' : 'incorrect';
+        const feedback = String(verdict.feedback || '');
+        logSolutionAttempt(status, feedback, answer, expected, 'typed', null);
+        if (status === 'correct') {
+            showOnCanvasFeedback(feedback, 'success');
+            if (isMath) markMathStageSolved(); else markStageSolved();
+        } else {
+            showOnCanvasFeedback(feedback);
+            if (!isMath) logHandwritingAttempt('incorrect');
+            recordMistake(feedback);
+            playRandomFeedback('disapprove');
+            nextCheckBtn.classList.add('incorrect');
+            setTimeout(() => {
+                nextCheckBtn.textContent = TXT.check;
+                nextCheckBtn.classList.remove('incorrect');
+                refreshTypeUI();
+            }, 1500);
+        }
+        refreshTypeUI();
+    }
+
+    if (typeInput) {
+        typeInput.addEventListener('input', refreshTypeUI);
+        typeInput.addEventListener('keydown', (e) => {
+            e.stopPropagation();   // Space, H, E, C... are lesson shortcuts elsewhere
+            if (e.key === 'Enter') { e.preventDefault(); submitTyped(); }
+            else if (e.key === 'Escape') { e.preventDefault(); typeInput.blur(); }
+        });
+    }
+    if (typeBar) {
+        typeBar.querySelectorAll('.tb-keys button').forEach(btn => {
+            // mousedown (also sent after a tap) would move the focus off the box and close
+            // the phone's keyboard; the key types on click instead.
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
+            btn.addEventListener('click', () => insertTypedText(btn.dataset.ins || '', Number(btn.dataset.back || 0)));
+        });
+        // Taps on the box never reach the board.
+        ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => typeBar.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+    }
+    if (typeCheckBtn) typeCheckBtn.onclick = submitTyped;
+    const typeCloseBtn = document.getElementById('typeCloseBtn');
+    if (typeCloseBtn) typeCloseBtn.onclick = () => closeTypeBar(true);
+    if (typeToggleBtn) typeToggleBtn.onclick = () => { if (isTypeBarOpen()) closeTypeBar(true); else openTypeBar(true); };
+    if (mobileTypeBtn) mobileTypeBtn.onclick = () => { toggleMobileMenu(); openTypeBar(true); };
+    if (pageTurnBtn) pageTurnBtn.onclick = () => turnPageNow();
+    if (boardHomeChip) boardHomeChip.onclick = () => goBoardHome();
+    if (boardEraserBtn && window.MutationObserver) {
+        new MutationObserver(() => syncBoardTools()).observe(boardEraserBtn, { attributes: true, attributeFilter: ['style'] });
+    }
+    document.addEventListener('thelo:stage', () => {
+        if (typeInput) typeInput.value = '';
+        let wanted = false;
+        try { wanted = localStorage.getItem(TYPE_PREF_KEY) === '1'; } catch (e) { /* private mode */ }
+        if (isTypeableStage() && wanted) {
+            if (isTypeBarOpen()) padBoardForTypeBar(); else openTypeBar(false);
+        } else {
+            closeTypeBar(false);
+        }
+        syncBoardTools();
+        refreshTypeUI();
+    });
+    document.addEventListener('thelo:lesson-complete', () => { closeTypeBar(false); syncBoardTools(); });
+    typingReady = true;
 
     /* ===================== GRADUATED HINTS ===================== */
 
@@ -5701,6 +6335,8 @@
 
         // --- NEW: Hide strokes and enable interaction ---
         if (canvas) canvas.style.opacity = '0';
+        // The typing box and the board chip step aside while the message shows (CSS).
+        document.body.classList.toggle('feedback-showing', !isLessonFinished);
         if (feedbackCanvas) {
             feedbackCanvas.style.pointerEvents = isLessonFinished ? 'none' : 'auto';
             // This layer lies over the board, so on the start screen the student's tap on
@@ -5834,6 +6470,7 @@
           function hideOnCanvasFeedback() {
         // A multiple choice's options step aside while its "not quite" shows.
         if (mcqOptionsContainer) mcqOptionsContainer.style.visibility = '';
+        document.body.classList.remove('feedback-showing');
         if (!feedbackCtx || !lastFeedbackDetails) return;
 
         // --- NEW: Restore the background image ---
@@ -6151,9 +6788,11 @@
         const width = Math.max(1, Math.ceil(maxX - minX));
         const height = Math.max(1, Math.ceil(maxY - minY));
 
-        // Create the canvas: sharp, but at most CHECK_IMAGE_PIXELS pixels in all
+        // Create the canvas: sharp, but at most CHECK_IMAGE_PIXELS pixels in all. Writing
+        // done zoomed in is small in board units, so it is drawn as large as it was seen.
         const CHECK_IMAGE_PIXELS = 4000000;
-        const scale = Math.max(0.1, Math.min(devicePixelRatio, Math.sqrt(CHECK_IMAGE_PIXELS / (width * height))));
+        const sharpness = devicePixelRatio * Math.min(BOARD_ZOOM_MAX, Math.max(1, boardMaxZoomUsed));
+        const scale = Math.max(0.1, Math.min(sharpness, Math.sqrt(CHECK_IMAGE_PIXELS / (width * height))));
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = Math.max(1, Math.round(width * scale));
         tempCanvas.height = Math.max(1, Math.round(height * scale));
@@ -6180,21 +6819,9 @@
             iCtx.scale(scale, scale);
             iCtx.translate(-minX, -minY);
         }
-        iCtx.lineCap = 'round';
-        iCtx.lineJoin = 'round';
-
-        mobileStrokes.forEach(stroke => {
-            if (!stroke.points.length) return;
-            iCtx.globalCompositeOperation = stroke.isEraser ? 'destination-out' : 'source-over';
-            iCtx.beginPath();
-            iCtx.strokeStyle = stroke.isEraser ? 'rgba(0,0,0,1)' : stroke.color;
-            iCtx.lineWidth = stroke.isEraser ? 25 : 3;
-            iCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
-            for (let i = 1; i < stroke.points.length; i++) {
-                iCtx.lineTo(stroke.points[i].x, stroke.points[i].y);
-            }
-            iCtx.stroke();
-        });
+        // The strokes as on screen: each at its own width (the pen setting divided by the
+        // zoom it was written at), taps as dots.
+        mobileStrokes.forEach(stroke => paintBoardStroke(iCtx, stroke));
         iCtx.globalCompositeOperation = 'source-over';
         if (inkCanvas !== tempCanvas) {
             tCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -6371,6 +6998,45 @@
         setTimeout(nextStage, 2500);
     }
 
+    // A worked-solution answer was accepted (written or typed): 15 stars, then "Got it"
+    // (or a tap on the message) moves on.
+    function markMathStageSolved() {
+        const TXT = getCurrentUIText();
+        clearMistake();
+        const timeSpent = Math.round((Date.now() - stageStartTime) / 1000);
+        const lessonFileName = new URLSearchParams(window.location.search).get('lessonFile');
+        db.collection("analytics_events").add({
+            type: "stage_completed",
+            userId: auth.currentUser ? auth.currentUser.uid : 'anonymous',
+            lessonId: lessonFileName ? lessonFileName.replace('.json', '') : 'unknown',
+            stageIndex: currentStageIndex,
+            attempts: attemptsInCurrentStage,
+            timeSpentSeconds: timeSpent,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        bumpStageCompletedKpis(attemptsInCurrentStage, timeSpent);
+
+        playRandomFeedback('approve');
+        nextCheckBtn.classList.add('correct');
+
+        const pointsGained = 15;
+        userPoints += pointsGained;
+        sessionPoints += pointsGained;
+        updatePointsDisplay();
+        updateUserPointsInFirestore(pointsGained);
+
+        if (currentStageData.type === 'question_math_solution') {
+            nextCheckBtn.textContent = TXT.gotIt;
+        }
+        isStudentInputAllowed = false;
+        keepScreenFrozenUntilNextStage = true;
+        if (clearBtn) clearBtn.disabled = true;
+        nextCheckBtn.disabled = false;
+        // Tapping the "correct" message now moves on by itself; the Go
+        // button still works for anyone who reaches for it instead.
+        advanceOnFeedbackDismiss = true;
+    }
+
     async function checkMathDrawing(isMcqContext = false) {
         if (!auth.currentUser) {
             console.error("User is not authenticated.");
@@ -6439,39 +7105,7 @@
 
             if (status === 'correct') {
                 showOnCanvasFeedback(feedback, 'success');
-                clearMistake();
-                const timeSpent = Math.round((Date.now() - stageStartTime) / 1000);
-                const lessonFileName = new URLSearchParams(window.location.search).get('lessonFile');
-                db.collection("analytics_events").add({
-                    type: "stage_completed",
-                    userId: auth.currentUser ? auth.currentUser.uid : 'anonymous',
-                    lessonId: lessonFileName ? lessonFileName.replace('.json', '') : 'unknown',
-                    stageIndex: currentStageIndex,
-                    attempts: attemptsInCurrentStage,
-                    timeSpentSeconds: timeSpent,
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                bumpStageCompletedKpis(attemptsInCurrentStage, timeSpent);
-
-                playRandomFeedback('approve');
-                nextCheckBtn.classList.add('correct');
-
-                const pointsGained = 15;
-                userPoints += pointsGained;
-                sessionPoints += pointsGained;
-                updatePointsDisplay();
-                updateUserPointsInFirestore(pointsGained);
-
-                if (currentStageData.type === 'question_math_solution') {
-                    nextCheckBtn.textContent = TXT.gotIt;
-                }
-                isStudentInputAllowed = false;
-                keepScreenFrozenUntilNextStage = true;
-                if (clearBtn) clearBtn.disabled = true;
-                nextCheckBtn.disabled = false;
-                // Tapping the "correct" message now moves on by itself; the Go
-                // button still works for anyone who reaches for it instead.
-                advanceOnFeedbackDismiss = true;
+                markMathStageSolved();
             } else {
                 showOnCanvasFeedback(feedback);
                 recordMistake(feedback);
@@ -6799,6 +7433,9 @@
         document.body.classList.remove('cursor-visible');
     }
     function handleKeyDown(event) {
+        // The typing box handles its own keys (Enter checks); arrows there move the caret.
+        const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (isLessonFinished) return;
         // 1. Universal Replay Seeking (Highest Priority)
         // FIX: Allow seeking if duration exists OR if we are in active replay mode (even with 0 duration)
@@ -6921,6 +7558,9 @@
                 case 'e': toggleBoardEraser(); event.preventDefault(); break;
                 // H or Home: back to the start of the board after scrolling away.
                 case 'h': case 'home': resetMobileCameraView(); event.preventDefault(); break;
+                // + and - zoom the board (Ctrl + wheel too).
+                case '+': case '=': zoomBoardAtCentre(1.25); event.preventDefault(); break;
+                case '-': zoomBoardAtCentre(0.8); event.preventDefault(); break;
                 case 'a': hideOnCanvasFeedback(); event.preventDefault(); break;
                 case 'c':
                     if (isStudentInputAllowed && !isMcqActive && clearBtn && clearBtn.style.display !== 'none' && !clearBtn.disabled) {
@@ -6959,8 +7599,8 @@
         }
         mobileStrokes = []; // Clear mobile history
         discardPendingMobileStroke();
-        autoPanStrokeBaseIndex = 0;
-        autoPanBlockedUntilNextStroke = true;
+        pageTurnFrom = 0;
+        boardMaxZoomUsed = 1;
 
         // Also clear the capture canvas used for AI
         if (captureCtx && captureCanvas) {
@@ -6975,6 +7615,7 @@
             if (nextCheckBtn) nextCheckBtn.disabled = true;
             if (mobileCheckBtn) mobileCheckBtn.disabled = true;
         }
+        refreshTypeUI();   // a typed answer can still be checked
     }
 
     // On a narrow computer screen the bar's buttons (longer in Armenian and Russian) run
@@ -7053,10 +7694,7 @@
     }
 
     function resetMobileCameraView() {
-        if (!VIRTUAL_BOARD) return;
-        stopCenterCorrection();
-        mobileCameraOffset = { x: 0, y: 0 };
-        redrawMobileBoard();
+        goBoardHome();
     }
 
     function beginAnswerCheck(message) {
@@ -7139,19 +7777,25 @@
             // The right button moves the board, so it must not open the browser's menu.
             canvas.addEventListener('contextmenu', (e) => e.preventDefault());
             // Mouse wheel or touchpad: move the endless board (Shift + wheel: sideways).
-            // Ctrl + wheel stays blocked below, as before (it would zoom the page).
+            // Ctrl + wheel, or a touchpad pinch, zooms the board (the window listener below
+            // keeps it from zooming the page).
             canvas.addEventListener('wheel', (e) => {
-                if (e.ctrlKey || isLessonFinished) return;
+                if (isLessonFinished) return;
                 e.preventDefault();
+                if (!boardCanMove()) return;
                 const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? canvas.clientHeight : 1);
+                if (e.ctrlKey || e.metaKey) {
+                    const r = canvas.getBoundingClientRect();
+                    zoomBoardAt({ x: e.clientX - r.left, y: e.clientY - r.top }, Math.exp(-e.deltaY * unit * 0.0025));
+                    return;
+                }
                 let dx = e.deltaX * unit, dy = e.deltaY * unit;
                 if (e.shiftKey && !dx) { dx = dy; dy = 0; }
                 stopCenterCorrection();
-                autoPanBlockedUntilNextStroke = true;
-                autoPanStrokeBaseIndex = mobileStrokes.length;
+                pageTurnFrom = mobileStrokes.length;
                 mobileCameraOffset.x -= dx;
                 mobileCameraOffset.y -= dy;
-                requestAnimationFrame(redrawMobileBoard);
+                requestBoardRedraw();
             }, { passive: false });
         }
         window.addEventListener('touchend', handleDrawingEnd);
